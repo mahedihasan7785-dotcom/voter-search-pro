@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e40af" />
+  <title>Voter Search Pro — ভোটার তথ্য • দ্রুত সার্চ • অফলাইনে সেভ</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- ZIP (JSZip), PDF (PDF.js) এবং বাংলা/ইংরেজি OCR (Tesseract.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <!-- লগইন / রোল গেট মোডাল -->
+  <div id="authModal" class="auth-backdrop">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-badge">🗳️</span>
+        <div>
+          <h2>Voter Search Pro</h2>
+          <p>ভোটার তথ্য • দ্রুত সার্চ • অফলাইনে সেভ</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLoginAdmin" class="auth-tab active" onclick="setAuthMode('admin')">অ্যাডমিন লগইন</button>
+        <button type="button" id="tabLoginUser" class="auth-tab" onclick="setAuthMode('user')">ইউজার লগইন</button>
+      </div>
+
+      <form id="authForm" onsubmit="handleLogin(event)">
+        <div class="field-group">
+          <label id="authIdLabel">অ্যাডমিন ইউজারনেম / আইডি</label>
+          <input type="text" id="authUsername" placeholder="যেমন: admin" required />
+        </div>
+        <div class="field-group">
+          <label>পাসওয়ার্ড / পিন</label>
+          <input type="password" id="authPassword" placeholder="পাসওয়ার্ড দিন" required />
+        </div>
+        <div id="authError" class="auth-error hidden"></div>
+        <button type="submit" class="btn btn-primary full-width">প্রবেশ করুন</button>
+      </form>
+
+      <div class="auth-hint">
+        <strong>ডিফল্ট ডেমো অ্যাকাউন্ট (পরে পরিবর্তন করতে পারবেন):</strong><br/>
+        অ্যাডমিন: <code>admin</code> / <code>admin123</code><br/>
+        ইউজার: <code>user1</code> / <code>1234</code> অথবা <code>user2</code> / <code>1234</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- মূল অ্যাপ -->
+  <div id="appShell" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-wrap">
+          <div class="brand-icon">🗳️</div>
+          <div>
+            <div class="brand-title-row">
+              <h1>Voter Search Pro</h1>
+              <span id="rolePill" class="role-pill admin-pill">অ্যাডমিন</span>
+            </div>
+            <p class="brand-sub">ভোটার তথ্য • দ্রুত সার্চ • অফলাইনে সেভ</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="netBadge" class="net-badge">● অফলাইন রেডি</span>
+          <button type="button" id="btnOpenUsers" class="btn btn-soft hidden" onclick="toggleUserModal(true)">👥 ইউজার ম্যানেজ</button>
+          <button type="button" class="btn btn-outline-light" onclick="logoutUser()">লগআউট</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- শীর্ষ স্ট্যাটাস ও ফাইল লোড ব্যানার -->
+      <section class="status-banner">
+        <div class="status-left">
+          <div id="statusHeadline" class="status-headline">✅ শেষ — ৪টি ভোটার যোগ হয়েছে</div>
+          <div id="statusSubline" class="status-sub">এখনই সার্চ করতে পারবেন, ডাটা নিজে থেকেই সেভ হয়েছে।</div>
+          <div class="status-warn">⚠️ প্রতিটি ফাইল (ZIP / PDF / JSON / CSV) সর্বোচ্চ ১৫ MB — এর বেশি হলে আপলোড হবে না</div>
+        </div>
+
+        <!-- শুধু অ্যাডমিন ফাইল আপলোড ও ডেটা যোগ করতে পারবে -->
+        <div id="adminDataControls" class="status-right hidden">
+          <input type="file" id="dataFileInput" accept=".zip,.pdf,.json,.csv" class="hidden" onchange="handleDataFileUpload(event)" />
+          <button type="button" id="btnChooseFile" class="btn btn-upload" onclick="document.getElementById('dataFileInput').click()">📁 ফাইল বাছুন (ZIP/PDF)</button>
+          <button type="button" class="btn btn-soft-sm" onclick="toggleAddVoterDrawer(true)">➕ নতুন ভোটার</button>
+        </div>
+      </section>
+
+      <!-- ফাইল প্রসেসিং প্রোগ্রেস বার (PDF / ZIP / OCR চলাকালীন দেখাবে) -->
+      <section id="uploadProgressCard" class="panel-card hidden">
+        <div class="progress-head">
+          <span id="uploadProgressText">ফাইল প্রসেস হচ্ছে...</span>
+          <span id="uploadProgressPct">0%</span>
+        </div>
+        <progress id="uploadProgressBar" value="0" max="100"></progress>
+      </section>
+
+      <!-- অ্যাডমিন নতুন ভোটার ফর্ম (কলাপ্সিবল) -->
+      <section id="adminAddVoterSection" class="panel-card hidden">
+        <div class="panel-header">
+          <h3>➕ নতুন ভোটার তথ্য যোগ করুন (অ্যাডমিন)</h3>
+          <button type="button" class="btn-close-x" onclick="toggleAddVoterDrawer(false)">✕</button>
+        </div>
+        <form id="newVoterForm" onsubmit="addNewVoterRecord(event)" class="admin-form-grid">
+          <input type="text" id="nvSerial" placeholder="ক্রমিক নং (যেমন: ০০১)" required />
+          <input type="text" id="nvVoterNo" placeholder="ভোটার নং / ID" required />
+          <input type="text" id="nvName" placeholder="ভোটারের নাম" required />
+          <select id="nvGender">
+            <option value="পুরুষ">পুরুষ</option>
+            <option value="মহিলা">মহিলা</option>
+          </select>
+          <input type="text" id="nvFather" placeholder="পিতার নাম" required />
+          <input type="text" id="nvMother" placeholder="মাতার নাম" />
+          <input type="text" id="nvOccupation" placeholder="পেশা" />
+          <input type="text" id="nvDob" placeholder="জন্ম তারিখ (যেমন: ০৮/১০/১৯৮২)" />
+          <input type="text" id="nvWard" placeholder="ওয়ার্ড (যেমন: 4)" />
+          <input type="text" id="nvCode" placeholder="কোড (যেমন: ৭৫০০)" />
+          <input type="text" id="nvPost" placeholder="ডাকঘর (যেমন: আগদিয়া বাজার_৭৫০০)" />
+          <input type="text" id="nvAddress" placeholder="ঠিকানা (যেমন: আগদিয়া, নড়াইল সদর, নড়াইল)" />
+          <div class="full-span">
+            <button type="submit" class="btn btn-primary">💾 সংরক্ষণ করুন</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- মূল ২-কলাম লেআউট: বামে অনুসন্ধান, ডানে সামারি ও কার্ড -->
+      <div class="workspace-grid">
+        <!-- বাম পাশ: অনুসন্ধান প্যানেল -->
+        <aside class="search-sidebar">
+          <div class="sidebar-title">
+            <span>🔎 অনুসন্ধান</span>
+            <span class="sidebar-caret">▲</span>
+          </div>
+
+          <div class="search-box-wrap">
+            <span class="search-ico">🔍</span>
+            <input type="text" id="qAll" placeholder="সব জায়গায় খুঁজুন (নাম, নম্বর, ঠিকানা...)" oninput="applyFilters()" />
+          </div>
+
+          <div class="filter-row-2">
+            <div class="mini-input">
+              <span>👤</span>
+              <input type="text" id="qName" placeholder="নাম" oninput="applyFilters()" />
+            </div>
+            <div class="mini-input">
+              <span>👨</span>
+              <input type="text" id="qFather" placeholder="পিতার নাম" oninput="applyFilters()" />
+            </div>
+          </div>
+
+          <div class="filter-row-2">
+            <div class="mini-input">
+              <span>👩</span>
+              <input type="text" id="qMother" placeholder="মাতার নাম" oninput="applyFilters()" />
+            </div>
+            <div class="mini-input">
+              <span>🪪</span>
+              <input type="text" id="qVoterNo" placeholder="ভোটার নং" oninput="applyFilters()" />
+            </div>
+          </div>
+
+          <div class="filter-row-2">
+            <div class="mini-input">
+              <span>🔢</span>
+              <input type="text" id="qSerial" placeholder="ক্রমিক নং" oninput="applyFilters()" />
+            </div>
+            <div class="mini-input">
+              <span>📅</span>
+              <input type="text" id="qDob" placeholder="জন্ম তারিখ" oninput="applyFilters()" />
+            </div>
+          </div>
+
+          <div class="filter-row-2">
+            <div class="mini-input">
+              <span>💼</span>
+              <input type="text" id="qOccupation" placeholder="পেশা" oninput="applyFilters()" />
+            </div>
+            <div class="mini-input">
+              <span>📍</span>
+              <select id="qWard" onchange="applyFilters()">
+                <option value="">সকল ওয়ার্ড</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mini-input full-mb">
+            <span>🏠</span>
+            <input type="text" id="qAddress" placeholder="ঠিকানা" oninput="applyFilters()" />
+          </div>
+
+          <!-- লিঙ্গ ফিল্টার -->
+          <div class="gender-group">
+            <button type="button" id="gAll" class="gender-btn active-all" onclick="setGenderFilter('')">সব</button>
+            <button type="button" id="gMale" class="gender-btn" onclick="setGenderFilter('পুরুষ')">♂ পুরুষ</button>
+            <button type="button" id="gFemale" class="gender-btn" onclick="setGenderFilter('মহিলা')">♀ মহিলা</button>
+          </div>
+
+          <!-- সর্ট সিলেক্ট -->
+          <div class="sort-wrap">
+            <select id="sortBy" onchange="applyFilters()">
+              <option value="serial">ক্রমিক অনুযায়ী</option>
+              <option value="name">নাম অনুযায়ী</option>
+              <option value="voterNo">ভোটার নং অনুযায়ী</option>
+            </select>
+          </div>
+
+          <!-- ফ্যামিলি মোড -->
+          <label class="family-check">
+            <input type="checkbox" id="familyMode" onchange="applyFilters()" />
+            <span>👨‍👩‍👧‍👦 ফ্যামিলি মোড (পরিবারের সদস্যসহ দেখান)</span>
+          </label>
+
+          <!-- অ্যাকশন বাটন -->
+          <div class="sidebar-actions">
+            <button type="button" class="btn btn-reset" onclick="resetFilters()">↺ রিসেট</button>
+            <button type="button" class="btn btn-json" onclick="exportFilteredJSON()">📄 JSON</button>
+            <button type="button" class="btn btn-search" onclick="applyFilters()">🔍 অনুসন্ধান করুন</button>
+          </div>
+        </aside>
+
+        <!-- ডান পাশ: ৪টি সামারি কার্ড ও ভোটার কার্ড গ্রিড -->
+        <section class="results-column">
+          <div class="stats-row">
+            <div class="stat-card stat-blue">
+              <div id="statTotal" class="stat-num">0</div>
+              <div class="stat-label">মোট ভোটার</div>
+            </div>
+            <div class="stat-card stat-green">
+              <div id="statResult" class="stat-num">0</div>
+              <div class="stat-label">ফলাফল</div>
+            </div>
+            <div class="stat-card stat-purple">
+              <div id="statMale" class="stat-num">0</div>
+              <div class="stat-label">♂ পুরুষ</div>
+            </div>
+            <div class="stat-card stat-pink">
+              <div id="statFemale" class="stat-num">0</div>
+              <div class="stat-label">♀ মহিলা</div>
+            </div>
+          </div>
+
+          <div id="resultSummaryLine" class="result-summary">
+            প্রথম ৫০ জন দেখানো হচ্ছে • মোট ০ জন মিলেছে — আরও নির্দিষ্ট করে খুঁজুন
+          </div>
+
+          <div id="cardsGrid" class="cards-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- অ্যাডমিন ইউজার ম্যানেজমেন্ট মোডাল -->
+  <div id="userModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>👥 ইউজার ম্যানেজমেন্ট (অ্যাডমিন কন্ট্রোল)</h3>
+        <button type="button" class="btn-close-x" onclick="toggleUserModal(false)">✕</button>
+      </div>
+
+      <form id="createUserForm" onsubmit="createNewUser(event)" class="user-create-grid">
+        <input type="text" id="newUName" placeholder="নতুন ইউজার আইডি (যেমন: user3)" required />
+        <input type="text" id="newUPass" placeholder="পাসওয়ার্ড / পিন" required />
+        <input type="text" id="newUFullName" placeholder="ইউজার নাম / এলাকা" required />
+        <button type="submit" class="btn btn-primary">+ ইউজার যুক্ত করুন</button>
+      </form>
+
+      <div id="userListContainer" class="user-list"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

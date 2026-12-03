@@ -1,0 +1,17 @@
+{
+  "name": "Voter Search Pro",
+  "short_name": "VoterSearch",
+  "description": "ভোটার তথ্য • দ্রুত সার্চ • অফলাইনে সেভ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/927/927295.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
