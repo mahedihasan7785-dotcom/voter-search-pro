@@ -32,11 +32,11 @@
       <form id="authForm" onsubmit="handleLogin(event)">
         <div class="field-group">
           <label id="authIdLabel">অ্যাডমিন ইউজারনেম / আইডি</label>
-          <input type="text" id="authUsername" placeholder="যেমন: admin" required />
+          <input type="text" id="authUsername" placeholder="যেমন: admin" autocomplete="username" required />
         </div>
         <div class="field-group">
           <label>পাসওয়ার্ড / পিন</label>
-          <input type="password" id="authPassword" placeholder="পাসওয়ার্ড দিন" required />
+          <input type="password" id="authPassword" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password" required />
         </div>
         <div id="authError" class="auth-error hidden"></div>
         <button type="submit" class="btn btn-primary full-width">প্রবেশ করুন</button>
@@ -82,11 +82,12 @@
           <div class="status-warn">⚠️ প্রতিটি ফাইল (ZIP / PDF / JSON / CSV) সর্বোচ্চ ১৫ MB — এর বেশি হলে আপলোড হবে না</div>
         </div>
 
-        <!-- শুধু অ্যাডমিন ফাইল আপলোড ও ডেটা যোগ করতে পারবে -->
+        <!-- শুধু অ্যাডমিন ফাইল আপলোড ও ডেটা যোগ/ক্লিয়ার করতে পারবে -->
         <div id="adminDataControls" class="status-right hidden">
           <input type="file" id="dataFileInput" accept=".zip,.pdf,.json,.csv" class="hidden" onchange="handleDataFileUpload(event)" />
           <button type="button" id="btnChooseFile" class="btn btn-upload" onclick="document.getElementById('dataFileInput').click()">📁 ফাইল বাছুন (ZIP/PDF)</button>
           <button type="button" class="btn btn-soft-sm" onclick="toggleAddVoterDrawer(true)">➕ নতুন ভোটার</button>
+          <button type="button" class="btn btn-danger-sm" onclick="clearAllVotersData()">🗑️ সব ডাটা মুছুন</button>
         </div>
       </section>
 

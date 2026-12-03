@@ -1,4 +1,4 @@
-const CACHE_NAME = 'voter-search-pro-v2';
+const CACHE_NAME = 'voter-search-pro-v3';
 const ASSETS = [
   './',
   './index.html',

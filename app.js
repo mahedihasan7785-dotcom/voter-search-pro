@@ -1,6 +1,6 @@
 const DB_NAME = 'VoterSearchProDB';
 const DB_VERSION = 1;
-const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // সর্বোচ্চ ১৫ MB
 
 let db;
 let votersData = [];
@@ -156,6 +156,14 @@ function deleteFromStore(storeName, key) {
   });
 }
 
+function clearStore(storeName) {
+  return new Promise((resolve) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).clear();
+    tx.oncomplete = () => resolve(true);
+  });
+}
+
 async function bootstrap() {
   db = await openDatabase();
   const existingUsers = await getAllFromStore('users');
@@ -275,6 +283,9 @@ function setUploadProgress(visible, text = '', pct = 0) {
   }
 }
 
+/* ============================================================
+   ZIP, PDF (Smart Bangla Font Detection + OCR), JSON, CSV আপলোড
+   ============================================================ */
 async function handleDataFileUpload(e) {
   if (!currentUser || currentUser.role !== 'admin') return;
   const file = e.target.files[0];
@@ -370,10 +381,18 @@ async function processZipArchive(zipFile) {
   return combined;
 }
 
+function isGarbledBanglaText(text) {
+  if (!text || text.length < 40) return true;
+  // কাস্টম/ভাঙা ফন্টে ï, র্হ, ি-কার ভুল জায়গায় বা replacement char আসে
+  const garbledMatches = text.match(/[�ïîìí]|(?:^|\s)[িেৈোৌ]/g) || [];
+  return garbledMatches.length > 3;
+}
+
 async function processPdfBuffer(arrayBuffer, fileName, startPct = 15, endPct = 90) {
   if (!window.pdfjsLib) throw new Error('PDF.js লাইব্রেরি লোড হয়নি।');
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   let fullText = '';
+  let ocrWorker = null;
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const pct = startPct + ((p - 1) / pdf.numPages) * (endPct - startPct);
@@ -383,41 +402,83 @@ async function processPdfBuffer(arrayBuffer, fileName, startPct = 15, endPct = 9
     const textContent = await page.getTextContent();
     const embedded = textContent.items.map((it) => it.str).join(' ').trim();
 
-    if (embedded.length > 40) {
-      fullText += '\n' + embedded + '\n';
+    if (!isGarbledBanglaText(embedded)) {
+      fullText += '
+' + embedded + '
+';
     } else if (window.Tesseract) {
-      setUploadProgress(true, `${fileName} — পৃষ্ঠা ${p}/${pdf.numPages} OCR চলছে...`, pct);
-      const viewport = page.getViewport({ scale: 1.8 });
+      // ভাঙা বাংলা ফন্ট বা স্ক্যান PDF হলে Tesseract OCR ব্যবহার করে পরিষ্কার ইউনিকোড বাংলা বের করবে
+      setUploadProgress(true, `${fileName} — পৃষ্ঠা ${p}/${pdf.numPages} বাংলা OCR চলছে...`, pct);
+      const viewport = page.getViewport({ scale: 2.0 });
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: ctx, viewport }).promise;
 
-      const worker = await Tesseract.createWorker('ben+eng');
-      const { data: { text } } = await worker.recognize(canvas);
-      await worker.terminate();
-      fullText += '\n' + text + '\n';
+      if (!ocrWorker) {
+        ocrWorker = await Tesseract.createWorker('ben+eng');
+      }
+      const { data: { text } } = await ocrWorker.recognize(canvas);
+      fullText += '
+' + text + '
+';
+    } else {
+      fullText += '
+' + embedded + '
+';
     }
+  }
+
+  if (ocrWorker) {
+    await ocrWorker.terminate();
   }
 
   return parseVoterTextToRecords(fullText, fileName);
 }
 
-function parseVoterTextToRecords(rawText, sourceName = '') {
-  const records = [];
-  const defaultWard = (sourceName.match(/(?:ward|ওয়ার্ড)[\s_-]*([০-৯0-9]+)/i) || [])[1] || '4';
+function cleanBanglaOcrText(str = '') {
+  return str
+    .replace(/�/g, '')
+    .replace(/জর্হ\s*তিরখ/g, 'জন্ম তারিখ')
+    .replace(/বিশ্বস/g, 'বিশ্বাস')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  const blocks = rawText.split(/(?=নাম\s*[:ঃ-]|Name\s*[:ঃ-]|ক্রমিক\s*[:ঃ-])/gi);
+function parseVoterTextToRecords(rawText, sourceName = '') {
+  const normalizedText = cleanBanglaOcrText(rawText)
+    .replace(/(ভোটার\s*নং\s*[:ঃ-]?|ভোটার\s*নম্বর\s*[:ঃ-]?)/gi, '
+$1')
+    .replace(/(পিতা\s*[:ঃ-]?|স্বামী\s*[:ঃ-]?)/gi, '
+$1')
+    .replace(/(মাতা\s*[:ঃ-]?)/gi, '
+$1')
+    .replace(/(পেশা\s*[:ঃ-]?)/gi, '
+$1')
+    .replace(/(জন্ম\s*তারিখ\s*[:ঃ-]?)/gi, '
+$1')
+    .replace(/(ঠিকানা\s*[:ঃ-]?)/gi, '
+$1');
+
+  const defaultWard = (sourceName.match(/(?:ward|ওয়ার্ড)[\s_-]*([০-৯0-9]+)/i) || [])[1] || '4';
+  const blocks = normalizedText.split(/(?=নাম\s*[:ঃ-]|Name\s*[:ঃ-]|ক্রমিক\s*[:ঃ-])/gi);
+  const records = [];
+
   blocks.forEach((block, idx) => {
-    const nameMatch = block.match(/(?:নাম|Name)\s*[:ঃ-]\s*([^\n\r]+)/i);
-    const voterNoMatch = block.match(/(?:ভোটার\s*নং|ভোটার\s*নম্বর|Voter\s*No|ID|NID)\s*[:ঃ-]\s*([০-৯0-9]+)/i);
-    const fatherMatch = block.match(/(?:পিতা|স্বামী|Father|Husband)\s*[:ঃ-]\s*([^\n\r]+)/i);
-    const motherMatch = block.match(/(?:মাতা|Mother)\s*[:ঃ-]\s*([^\n\r]+)/i);
-    const occupationMatch = block.match(/(?:পেশা|Occupation)\s*[:ঃ-]\s*([^\n\r]+)/i);
-    const dobMatch = block.match(/(?:জন্ম\s*তারিখ|DOB)\s*[:ঃ-]\s*([০-৯0-9\/\-\.]+)/i);
+    const nameMatch = block.match(/(?:নাম|Name)\s*[:ঃ-]?\s*([^
+]+?)(?=\s*(?:ভোটার\s*নং|ভোটার\s*নম্বর|পিতা|স্বামী|মাতা|পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
+    const voterNoMatch = block.match(/(?:ভোটার\s*নং|ভোটার\s*নম্বর|Voter\s*No|ID|NID)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
+    const fatherMatch = block.match(/(?:পিতা|স্বামী|Father|Husband)\s*[:ঃ-]?\s*([^
+]+?)(?=\s*(?:মাতা|পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
+    const motherMatch = block.match(/(?:মাতা|Mother)\s*[:ঃ-]?\s*([^
+]+?)(?=\s*(?:পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
+    const occupationMatch = block.match(/(?:পেশা|Occupation)\s*[:ঃ-]?\s*([^
+]+?)(?=\s*(?:জন্ম\s*তারিখ|ঠিকানা|$))/i);
+    const dobMatch = block.match(/(?:জন্ম\s*তারিখ|DOB)\s*[:ঃ-]?\s*([০-৯0-9\/\-\.]+)/i);
     const serialMatch = block.match(/(?:ক্রমিক|Serial)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
-    const addressMatch = block.match(/(?:ঠিকানা|Address)\s*[:ঃ-]\s*([^\n\r]+)/i);
+    const addressMatch = block.match(/(?:ঠিকানা|Address)\s*[:ঃ-]?\s*([^
+]+)/i);
     const wardMatch = block.match(/(?:ওয়ার্ড|Ward)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
     const gender = /মহিলা|Female/i.test(block) ? 'মহিলা' : 'পুরুষ';
 
@@ -426,15 +487,15 @@ function parseVoterTextToRecords(rawText, sourceName = '') {
         serial: serialMatch ? serialMatch[1].trim() : String(idx + 1).padStart(3, '0'),
         gender,
         voterNo: voterNoMatch ? voterNoMatch[1].trim() : '-',
-        name: nameMatch ? nameMatch[1].trim() : 'অজানা নাম',
-        father: fatherMatch ? fatherMatch[1].trim() : '-',
-        mother: motherMatch ? motherMatch[1].trim() : '-',
-        occupation: occupationMatch ? occupationMatch[1].trim() : '-',
+        name: nameMatch ? cleanBanglaOcrText(nameMatch[1]) : 'অজানা নাম',
+        father: fatherMatch ? cleanBanglaOcrText(fatherMatch[1]) : '-',
+        mother: motherMatch ? cleanBanglaOcrText(motherMatch[1]) : '-',
+        occupation: occupationMatch ? cleanBanglaOcrText(occupationMatch[1]) : '-',
         dob: dobMatch ? dobMatch[1].trim() : '-',
         ward: wardMatch ? wardMatch[1].trim() : defaultWard,
         code: '-',
         post: '-',
-        address: addressMatch ? addressMatch[1].trim() : '-'
+        address: addressMatch ? cleanBanglaOcrText(addressMatch[1]) : '-'
       });
     }
   });
@@ -462,7 +523,8 @@ function parseJsonContent(text) {
 }
 
 function parseSimpleCSV(csvText) {
-  const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
+  const lines = csvText.split(/?
+/).filter((l) => l.trim());
   if (lines.length < 2) return [];
   const headers = lines[0].split(',').map((h) => h.trim());
   return lines.slice(1).map((line, i) => {
@@ -488,6 +550,9 @@ function parseSimpleCSV(csvText) {
   });
 }
 
+/* ============================================================
+   সার্চ, ফিল্টার, কার্ড রেন্ডারিং ও ইউজার ম্যানেজমেন্ট
+   ============================================================ */
 function populateWardDropdown() {
   const select = document.getElementById('qWard');
   const currentVal = select.value;
@@ -682,7 +747,8 @@ function formatVoterText(v) {
     `জন্ম তারিখ: ${v.dob || '-'}`,
     `ওয়ার্ড: ${v.ward || '-'} | কোড: ${v.code || '-'} | ডাকঘর: ${v.post || '-'}`,
     `ঠিকানা: ${v.address || '-'}`
-  ].join('\n');
+  ].join('
+');
 }
 
 function copyVoterCard(id) {
@@ -777,6 +843,18 @@ async function deleteVoterRecord(id) {
   populateWardDropdown();
   updateBannerText();
   applyFilters();
+}
+
+async function clearAllVotersData() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  if (!confirm('সতর্কতা! সব ভোটার ডাটা স্থায়ীভাবে মুছে ফেলতে চান?')) return;
+  await clearStore('voters');
+  votersData = [];
+  populateWardDropdown();
+  updateBannerText();
+  applyFilters();
+  document.getElementById('statusSubline').textContent = 'সব ভোটার ডাটা মুছে ফেলা হয়েছে। নতুন ফাইল আপলোড করুন।';
+  alert('সব ভোটার ডাটা মুছে ফেলা হয়েছে!');
 }
 
 async function toggleUserModal(show) {

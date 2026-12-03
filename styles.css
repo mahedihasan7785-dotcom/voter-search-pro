@@ -219,6 +219,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .net-badge {
@@ -267,6 +268,14 @@ body {
   border: 1px solid #cbd5e1;
   padding: 8px 12px;
 }
+
+.btn-danger-sm {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  padding: 8px 12px;
+}
+.btn-danger-sm:hover { background: #fee2e2; }
 
 .btn-outline-light {
   background: var(--white);
