@@ -437,28 +437,55 @@ function cleanBanglaOcrText(str = '') {
 
 function parseVoterTextToRecords(rawText, sourceName = '') {
   const normalizedText = cleanBanglaOcrText(rawText)
-    .replace(/(ভোটার\s*নং\s*[:ঃ-]?|ভোটার\s*নম্বর\s*[:ঃ-]?)/gi, '\n$1')
-    .replace(/(পিতা\s*[:ঃ-]?|স্বামী\s*[:ঃ-]?)/gi, '\n$1')
-    .replace(/(মাতা\s*[:ঃ-]?)/gi, '\n$1')
-    .replace(/(পেশা\s*[:ঃ-]?)/gi, '\n$1')
-    .replace(/(জন্ম\s*তারিখ\s*[:ঃ-]?)/gi, '\n$1')
-    .replace(/(ঠিকানা\s*[:ঃ-]?)/gi, '\n$1');
+    .replace(/(ক্রমিক\s*(?:নং|নম্বর)?\s*[:ঃ-]?|Serial\s*[:ঃ-]?)/gi, '\n$1')
+    .replace(/(ভোটার\s*(?:নং|নম্বর|আইডি)?\s*[:ঃ-]?|Voter\s*(?:No|ID)|NID\s*[:ঃ-]?)/gi, '\n$1')
+    .replace(/((?:পিতা|পিতার\s*নাম|স্বামী|স্বামীর\s*নাম|Father|Husband)\s*[:ঃ-]?)/gi, '\nপিতা: ')
+    .replace(/((?:মাতা|মাতার\s*নাম|Mother)\s*[:ঃ-]?)/gi, '\nমাতা: ')
+    .replace(/((?:পেশা|Occupation)\s*[:ঃ-]?)/gi, '\nপেশা: ')
+    .replace(/((?:জন্ম\s*তারিখ|জন্ম\s*তাং|DOB)\s*[:ঃ-]?)/gi, '\nজন্ম তারিখ: ')
+    .replace(/((?:ওয়ার্ড|ওয়ার্ড\s*নং|ওয়ার্ড\s*নম্বর|Ward)\s*[:ঃ-]?)/gi, '\nওয়ার্ড: ')
+    .replace(/((?:ঠিকানা|Address)\s*[:ঃ-]?)/gi, '\nঠিকানা: ');
 
-  const defaultWard = (sourceName.match(/(?:ward|ওয়ার্ড)[\s_-]*([০-৯0-9]+)/i) || [])[1] || '4';
-  const blocks = normalizedText.split(/(?=নাম\s*[:ঃ-]|Name\s*[:ঃ-]|ক্রমিক\s*[:ঃ-])/gi);
+  const headerWardMatch =
+    normalizedText.match(/(?:ওয়ার্ড|ওয়ার্ড\s*নং|ওয়ার্ড\s*নম্বর|Ward)\s*[:ঃ-]?\s*([০-৯0-9]+)/i) ||
+    sourceName.match(/(?:ward|ওয়ার্ড)[\s_-]*([০-৯0-9]+)/i);
+  const defaultWard = headerWardMatch ? headerWardMatch[1].trim() : '4';
+
+  const blocks = normalizedText.split(/(?=\n?\s*(?:নাম|Name)\s*[:ঃ-]|(?:\n|^)\s*(?:ক্রমিক|Serial)\s*[:ঃ-]?)/gi);
   const records = [];
 
   blocks.forEach((block, idx) => {
-    const nameMatch = block.match(/(?:নাম|Name)\s*[:ঃ-]?\s*([^\n]+?)(?=\s*(?:ভোটার\s*নং|ভোটার\s*নম্বর|পিতা|স্বামী|মাতা|পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
-    const voterNoMatch = block.match(/(?:ভোটার\s*নং|ভোটার\s*নম্বর|Voter\s*No|ID|NID)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
-    const fatherMatch = block.match(/(?:পিতা|স্বামী|Father|Husband)\s*[:ঃ-]?\s*([^\n]+?)(?=\s*(?:মাতা|পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
-    const motherMatch = block.match(/(?:মাতা|Mother)\s*[:ঃ-]?\s*([^\n]+?)(?=\s*(?:পেশা|জন্ম\s*তারিখ|ঠিকানা|$))/i);
-    const occupationMatch = block.match(/(?:পেশা|Occupation)\s*[:ঃ-]?\s*([^\n]+?)(?=\s*(?:জন্ম\s*তারিখ|ঠিকানা|$))/i);
-    const dobMatch = block.match(/(?:জন্ম\s*তারিখ|DOB)\s*[:ঃ-]?\s*([০-৯0-9\/\-\.]+)/i);
-    const serialMatch = block.match(/(?:ক্রমিক|Serial)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
-    const addressMatch = block.match(/(?:ঠিকানা|Address)\s*[:ঃ-]?\s*([^\n]+)/i);
-    const wardMatch = block.match(/(?:ওয়ার্ড|Ward)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
-    const gender = /মহিলা|Female/i.test(block) ? 'মহিলা' : 'পুরুষ';
+    const cleanBlock = block.trim();
+    if (!cleanBlock) return;
+
+    const nameMatch = cleanBlock.match(
+      /(?:নাম|Name)\s*[:ঃ-]?\s*([^\n]+?)(?=\s*(?:\n|ভোটার|পিতা|মাতা|পেশা|জন্ম\s*তারিখ|ওয়ার্ড|ঠিকানা|$))/i
+    );
+    const voterNoMatch = cleanBlock.match(
+      /(?:ভোটার\s*(?:নং|নম্বর|আইডি)?|Voter\s*(?:No|ID)|NID)\s*[:ঃ-]?\s*([০-৯0-9]+)/i
+    );
+    const fatherMatch = cleanBlock.match(
+      /পিতা\s*[:ঃ-]\s*([^\n]+?)(?=\s*(?:\n|মাতা|পেশা|জন্ম\s*তারিখ|ওয়ার্ড|ঠিকানা|$))/i
+    );
+    const motherMatch = cleanBlock.match(
+      /মাতা\s*[:ঃ-]\s*([^\n]+?)(?=\s*(?:\n|পেশা|জন্ম\s*তারিখ|ওয়ার্ড|ঠিকানা|$))/i
+    );
+    const occupationMatch = cleanBlock.match(
+      /পেশা\s*[:ঃ-]\s*([^\n]+?)(?=\s*(?:\n|জন্ম\s*তারিখ|ওয়ার্ড|ঠিকানা|$))/i
+    );
+    const dobMatch = cleanBlock.match(
+      /জন্ম\s*তারিখ\s*[:ঃ-]\s*([০-৯0-9\/\-\.]+)/i
+    );
+    const serialMatch = cleanBlock.match(
+      /(?:ক্রমিক|Serial)\s*[:ঃ-]?\s*([০-৯0-9]+)/i
+    );
+    const wardMatch = cleanBlock.match(
+      /ওয়ার্ড\s*[:ঃ-]\s*([০-৯0-9]+)/i
+    );
+    const addressMatch = cleanBlock.match(
+      /ঠিকানা\s*[:ঃ-]\s*([^\n]+?)(?=\s*(?:\n|ওয়ার্ড|$))/i
+    );
+    const gender = /মহিলা|Female/i.test(cleanBlock) ? 'মহিলা' : 'পুরুষ';
 
     if (nameMatch || voterNoMatch) {
       records.push({
