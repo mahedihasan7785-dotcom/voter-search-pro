@@ -1,6 +1,6 @@
 const DB_NAME = 'VoterSearchProDB';
 const DB_VERSION = 1;
-const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // সর্বোচ্চ ১৫ MB
+const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024;
 
 let db;
 let votersData = [];
@@ -275,9 +275,6 @@ function setUploadProgress(visible, text = '', pct = 0) {
   }
 }
 
-/* ============================================================
-   ZIP, PDF (Text + OCR), JSON এবং CSV ফাইল আপলোড (সর্বোচ্চ ১৫ MB)
-   ============================================================ */
 async function handleDataFileUpload(e) {
   if (!currentUser || currentUser.role !== 'admin') return;
   const file = e.target.files[0];
@@ -387,9 +384,7 @@ async function processPdfBuffer(arrayBuffer, fileName, startPct = 15, endPct = 9
     const embedded = textContent.items.map((it) => it.str).join(' ').trim();
 
     if (embedded.length > 40) {
-      fullText += `
-${embedded}
-`;
+      fullText += '\n' + embedded + '\n';
     } else if (window.Tesseract) {
       setUploadProgress(true, `${fileName} — পৃষ্ঠা ${p}/${pdf.numPages} OCR চলছে...`, pct);
       const viewport = page.getViewport({ scale: 1.8 });
@@ -402,9 +397,7 @@ ${embedded}
       const worker = await Tesseract.createWorker('ben+eng');
       const { data: { text } } = await worker.recognize(canvas);
       await worker.terminate();
-      fullText += `
-${text}
-`;
+      fullText += '\n' + text + '\n';
     }
   }
 
@@ -417,19 +410,14 @@ function parseVoterTextToRecords(rawText, sourceName = '') {
 
   const blocks = rawText.split(/(?=নাম\s*[:ঃ-]|Name\s*[:ঃ-]|ক্রমিক\s*[:ঃ-])/gi);
   blocks.forEach((block, idx) => {
-    const nameMatch = block.match(/(?:নাম|Name)\s*[:ঃ-]\s*([^
-]+)/i);
+    const nameMatch = block.match(/(?:নাম|Name)\s*[:ঃ-]\s*([^\n\r]+)/i);
     const voterNoMatch = block.match(/(?:ভোটার\s*নং|ভোটার\s*নম্বর|Voter\s*No|ID|NID)\s*[:ঃ-]\s*([০-৯0-9]+)/i);
-    const fatherMatch = block.match(/(?:পিতা|স্বামী|Father|Husband)\s*[:ঃ-]\s*([^
-]+)/i);
-    const motherMatch = block.match(/(?:মাতা|Mother)\s*[:ঃ-]\s*([^
-]+)/i);
-    const occupationMatch = block.match(/(?:পেশা|Occupation)\s*[:ঃ-]\s*([^
-]+)/i);
+    const fatherMatch = block.match(/(?:পিতা|স্বামী|Father|Husband)\s*[:ঃ-]\s*([^\n\r]+)/i);
+    const motherMatch = block.match(/(?:মাতা|Mother)\s*[:ঃ-]\s*([^\n\r]+)/i);
+    const occupationMatch = block.match(/(?:পেশা|Occupation)\s*[:ঃ-]\s*([^\n\r]+)/i);
     const dobMatch = block.match(/(?:জন্ম\s*তারিখ|DOB)\s*[:ঃ-]\s*([০-৯0-9\/\-\.]+)/i);
     const serialMatch = block.match(/(?:ক্রমিক|Serial)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
-    const addressMatch = block.match(/(?:ঠিকানা|Address)\s*[:ঃ-]\s*([^
-]+)/i);
+    const addressMatch = block.match(/(?:ঠিকানা|Address)\s*[:ঃ-]\s*([^\n\r]+)/i);
     const wardMatch = block.match(/(?:ওয়ার্ড|Ward)\s*[:ঃ-]?\s*([০-৯0-9]+)/i);
     const gender = /মহিলা|Female/i.test(block) ? 'মহিলা' : 'পুরুষ';
 
@@ -474,8 +462,7 @@ function parseJsonContent(text) {
 }
 
 function parseSimpleCSV(csvText) {
-  const lines = csvText.split(/?
-/).filter((l) => l.trim());
+  const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return [];
   const headers = lines[0].split(',').map((h) => h.trim());
   return lines.slice(1).map((line, i) => {
@@ -501,9 +488,6 @@ function parseSimpleCSV(csvText) {
   });
 }
 
-/* ============================================================
-   সার্চ, ফিল্টার, কার্ড রেন্ডারিং ও ইউজার ম্যানেজমেন্ট
-   ============================================================ */
 function populateWardDropdown() {
   const select = document.getElementById('qWard');
   const currentVal = select.value;
@@ -698,8 +682,7 @@ function formatVoterText(v) {
     `জন্ম তারিখ: ${v.dob || '-'}`,
     `ওয়ার্ড: ${v.ward || '-'} | কোড: ${v.code || '-'} | ডাকঘর: ${v.post || '-'}`,
     `ঠিকানা: ${v.address || '-'}`
-  ].join('
-');
+  ].join('\n');
 }
 
 function copyVoterCard(id) {
