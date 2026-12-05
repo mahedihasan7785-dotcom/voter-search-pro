@@ -583,7 +583,8 @@ async function parseExcelFile(file) {
     }
 
     records.push({
-      serial: mapped.serial || String(index + 1),
+      // Excel-এর মূল serial_no হুবহু রাখুন; অনুপস্থিত হলে নতুন ক্রমিক বানাবেন না।
+      serial: mapped.serial || '',
       voterNo: mapped.voterNo || '-',
       name,
       father: mapped.father || '-',
@@ -592,9 +593,10 @@ async function parseExcelFile(file) {
       dob: mapped.dob || '-',
       gender,
       ward,
-      code: mapped.code || mapped.areaCode || '-',
+      code: mapped.code || '-',
       post: mapped.post || '-',
       address: mapped.address || '-',
+      areaCode: mapped.areaCode || '-',
       upazila: mapped.upazila || 'নড়াইল সদর'
     });
   });
@@ -716,7 +718,8 @@ function applyFilters() {
     if (qAll) {
       const hay = [
         v.serial, v.gender, v.voterNo, v.name, v.father,
-        v.mother, v.occupation, v.dob, v.ward, v.code, v.post, v.address
+        v.mother, v.occupation, v.dob, v.ward, v.code, v.post, v.address,
+        v.areaCode, v.upazila
       ]
         .join(' ')
         .toLowerCase();
@@ -737,7 +740,13 @@ function applyFilters() {
   matched.sort((a, b) => {
     if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '', 'bn');
     if (sortBy === 'voterNo') return (a.voterNo || '').localeCompare(b.voterNo || '', 'bn');
-    return (a.serial || '').localeCompare(b.serial || '', 'bn');
+    // বাংলা/ইংরেজি অঙ্ককে সংখ্যায় রূপান্তর করে মূল ক্রমিক অনুযায়ী সাজান।
+    const toSerialNumber = (value) => {
+      const digits = String(value || '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+      const number = Number(digits);
+      return digits.trim() && Number.isFinite(number) ? number : Number.MAX_SAFE_INTEGER;
+    };
+    return toSerialNumber(a.serial) - toSerialNumber(b.serial);
   });
 
   renderStatsAndCards(matched);
