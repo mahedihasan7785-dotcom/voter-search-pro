@@ -550,17 +550,18 @@ async function parseExcelFile(file) {
   const sourceRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
   if (!sourceRows.length) throw new Error('Excel শিটে কোনো তথ্যের সারি নেই।');
 
+  // হেডার normalize করার পর সব alias-ও underscore ছাড়া রাখা হয়েছে।
   const aliases = {
-    serial_no: 'serial', serial: 'serial', serialno: 'serial', serialnumber: 'serial',
-    voter_no: 'voterNo', voterno: 'voterNo', voterid: 'voterNo',
+    serialno: 'serial', serial: 'serial', serialnumber: 'serial',
+    voterno: 'voterNo', voterid: 'voterNo',
     name: 'name',
-    father_name: 'father', father: 'father', fathername: 'father',
-    mother_name: 'mother', mother: 'mother', mothername: 'mother',
+    fathername: 'father', father: 'father',
+    mothername: 'mother', mother: 'mother',
     occupation: 'occupation', profession: 'occupation',
-    birth_date: 'dob', dob: 'dob', dateofbirth: 'dob',
+    birthdate: 'dob', dob: 'dob', dateofbirth: 'dob',
     gender: 'gender',
-    ward_no: 'ward', ward: 'ward',
-    postcode: 'code', area_code: 'areaCode', post_office: 'post',
+    wardno: 'ward', ward: 'ward',
+    postcode: 'code', areacode: 'areaCode', postoffice: 'post',
     address: 'address', upazila: 'upazila'
   };
 
