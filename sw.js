@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
              event.request.url.includes('tesseract') ||
              event.request.url.includes('traineddata') ||
              event.request.url.includes('pdf.js') ||
-             event.request.url.includes('jszip')))
+             event.request.url.includes('jszip') ||\n             event.request.url.includes('xlsx.full.min.js'))
         ) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
