@@ -4,9 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1e40af" />
-  <title>Voter Search Pro — ভোটার তথ্য • দ্রুত সার্চ • অফলাইনে সেভ</title>
+  <title>Voter Search Pro — ভোটার তথ্য • নিরাপদ অনলাইন সার্চ</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- Supabase JS client: pinned version -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <!-- ZIP (JSZip), PDF (PDF.js) এবং বাংলা/ইংরেজি OCR (Tesseract.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -26,18 +28,18 @@
       </div>
 
       <div class="auth-tabs">
-        <button type="button" id="tabLoginAdmin" class="auth-tab active" onclick="setAuthMode('admin')">অ্যাডমিন লগইন</button>
-        <button type="button" id="tabLoginUser" class="auth-tab" onclick="setAuthMode('user')">ইউজার লগইন</button>
+        <button type="button" id="tabLoginAdmin" class="auth-tab active" style="display:none">অ্যাডমিন লগইন</button>
+        <button type="button" id="tabLoginUser" class="auth-tab" style="display:none">ইউজার লগইন</button>
       </div>
 
       <form id="authForm" onsubmit="handleLogin(event)">
         <div class="field-group">
-          <label id="authIdLabel">অ্যাডমিন ইউজারনেম / আইডি</label>
-          <input type="text" id="authUsername" placeholder="যেমন: admin" autocomplete="username" required />
+          <label id="authIdLabel">ইমেইল ঠিকানা</label>
+          <input type="email" id="authUsername" placeholder="আপনার ইমেইল লিখুন" autocomplete="username" required />
         </div>
         <div class="field-group">
-          <label>পাসওয়ার্ড / পিন</label>
-          <input type="password" id="authPassword" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password" required />
+          <label>পাসওয়ার্ড</label>
+          <input type="password" id="authPassword" placeholder="আপনার পাসওয়ার্ড লিখুন" autocomplete="current-password" required />
         </div>
         <div id="authError" class="auth-error hidden"></div>
         <button type="submit" class="btn btn-primary full-width">প্রবেশ করুন</button>
@@ -66,8 +68,8 @@
         </div>
 
         <div class="topbar-actions">
-          <span id="netBadge" class="net-badge">● অফলাইন রেডি</span>
-          <button type="button" id="btnOpenUsers" class="btn btn-soft hidden" onclick="toggleUserModal(true)">👥 ইউজার ম্যানেজ</button>
+          <span id="netBadge" class="net-badge">● সংযোগ যাচাই হচ্ছে</span>
+          <button type="button" id="btnOpenUsers" class="btn btn-soft hidden" disabled>👥 ইউজার ম্যানেজ</button>
           <button type="button" class="btn btn-outline-light" onclick="logoutUser()">লগআউট</button>
         </div>
       </div>
@@ -79,7 +81,7 @@
         <div class="status-left">
           <div id="statusHeadline" class="status-headline">✅ শেষ — ৪টি ভোটার যোগ হয়েছে</div>
           <div id="statusSubline" class="status-sub">এখনই সার্চ করতে পারবেন, ডাটা নিজে থেকেই সেভ হয়েছে।</div>
-          <div class="status-warn">⚠️ প্রতিটি ফাইল (Excel / CSV / JSON / ZIP / PDF) সর্বোচ্চ ১৫ MB — এর বেশি হলে আপলোড হবে না</div>
+          <div class="status-warn">🔒 ভোটার তথ্য নিরাপদ সার্ভারে সংরক্ষিত; লগইন ছাড়া দেখা যাবে না।</div>
         </div>
 
         <!-- শুধু অ্যাডমিন ফাইল আপলোড ও ডেটা যোগ/ক্লিয়ার করতে পারবে -->
@@ -274,5 +276,6 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="cloud-auth.js"></script>
 </body>
 </html>
