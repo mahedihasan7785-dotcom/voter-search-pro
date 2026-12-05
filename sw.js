@@ -1,10 +1,12 @@
-const CACHE_NAME = 'voter-search-pro-v13';
+const CACHE_NAME = 'voter-search-pro-v14';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './Nikosh.ttf',
   './app.js',
+  './cloud-auth.js',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   './manifest.json',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
