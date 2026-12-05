@@ -14,71 +14,6 @@ if (window.pdfjsLib) {
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 }
 
-const DEFAULT_USERS = [
-  { id: 'admin', pass: 'admin123', name: 'প্রধান অ্যাডমিন', role: 'admin', active: true },
-  { id: 'user1', pass: '1234', name: 'ইউজার ১ (ওয়ার্ড ৪)', role: 'user', active: true },
-  { id: 'user2', pass: '1234', name: 'ইউজার ২ (সার্চ টিম)', role: 'user', active: true }
-];
-
-const SEED_VOTERS = [
-  {
-    serial: '০০১',
-    gender: 'মহিলা',
-    voterNo: '৬৫০৬৯৬১০২৩৬৬',
-    name: 'হেনা বেগম',
-    father: 'ফজের মোল্যা',
-    mother: 'ফাতেমা বেগম',
-    occupation: 'গৃহিনী',
-    dob: '২৩/০২/১৯৬৭',
-    ward: '4',
-    code: '৭৫০০',
-    post: 'আগদিয়া বাজার_৭৫০০',
-    address: 'আগদিয়া, নড়াইল সদর, নড়াইল'
-  },
-  {
-    serial: '০০১',
-    gender: 'পুরুষ',
-    voterNo: '৬৫০৬৯৬১০২৩১১',
-    name: 'মোঃ শহিদুল বিশ্বাস',
-    father: 'মোঃ আরছোপ বিশ্বাস',
-    mother: 'রিনা বেগম',
-    occupation: 'কৃষক',
-    dob: '০৮/১০/১৯৮২',
-    ward: '4',
-    code: '৭৫০০',
-    post: 'আগদিয়া বাজার_৭৫০০',
-    address: 'আগদিয়া, নড়াইল সদর, নড়াইল'
-  },
-  {
-    serial: '০০৬',
-    gender: 'মহিলা',
-    voterNo: '৬৫০৬৯৬১০২৩৭২',
-    name: 'আফরোজা বেগম',
-    father: 'কাসেম আলী সরদার',
-    mother: 'মোমেনা',
-    occupation: 'গৃহিনী',
-    dob: '১০/১২/১৯৮২',
-    ward: '4',
-    code: '৭৫০০',
-    post: 'আগদিয়া বাজার_৭৫০০',
-    address: 'আগদিয়া, নড়াইল সদর, নড়াইল'
-  },
-  {
-    serial: '০০৬',
-    gender: 'পুরুষ',
-    voterNo: '৬৫০৬৯৬১০২৩৫২',
-    name: 'মোঃ আতিয়ার শেখ',
-    father: 'ইসমাইল শেখ',
-    mother: 'আছোয়ারা বেগম',
-    occupation: 'কৃষক',
-    dob: '১৫/০৮/১৯৭৫',
-    ward: '4',
-    code: '৭৫০০',
-    post: 'আগদিয়া বাজার_৭৫০০',
-    address: 'আগদিয়া, নড়াইল সদর, নড়াইল'
-  }
-];
-
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(console.error);
@@ -1044,4 +979,3 @@ function renderUserList() {
     .join('');
 }
 
-bootstrap();
