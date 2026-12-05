@@ -140,11 +140,26 @@ function addInStore(storeName, value) {
 }
 
 function addManyInStore(storeName, items) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     items.forEach((item) => store.add(item));
     tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('ডেটা সংরক্ষণ ব্যর্থ'));
+    tx.onabort = () => reject(tx.error || new Error('ডেটা সংরক্ষণ বাতিল হয়েছে'));
+  });
+}
+
+// সম্পূর্ণ নতুন তালিকা এক ট্রানজ্যাকশনে বসায়; ব্যর্থ হলে পুরোনো তালিকা অক্ষত থাকে।
+function replaceAllVoters(items) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('voters', 'readwrite');
+    const store = tx.objectStore('voters');
+    store.clear();
+    items.forEach((item) => store.add(item));
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('নতুন ডেটা সংরক্ষণ ব্যর্থ'));
+    tx.onabort = () => reject(tx.error || new Error('আমদানি বাতিল হয়েছে; আগের ডেটা অপরিবর্তিত আছে'));
   });
 }
 
@@ -312,8 +327,10 @@ async function handleDataFileUpload(e) {
     } else if (lowerName.endsWith('.csv')) {
       const text = await file.text();
       extractedRecords = parseSimpleCSV(text);
+    } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      extractedRecords = await parseExcelFile(file);
     } else {
-      alert('শুধুমাত্র ZIP, PDF, JSON অথবা CSV ফাইল আপলোড করা যাবে।');
+      alert('শুধুমাত্র ZIP, PDF, JSON, CSV অথবা Excel (.xlsx/.xls) ফাইল আপলোড করা যাবে।');
       return;
     }
 
@@ -322,16 +339,24 @@ async function handleDataFileUpload(e) {
       return;
     }
 
+    const isExcelImport = lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls');
+    if (isExcelImport && !confirm(`Excel ফাইলে ${extractedRecords.length}টি বৈধ ভোটার পাওয়া গেছে।\n\nএতে বর্তমান ${votersData.length}টি ভোটার রেকর্ড প্রতিস্থাপন করে নতুন তালিকা বসানো হবে।\n\nশুধু এই ডিভাইসের ডেটাবেস পরিবর্তিত হবে; GitHub-এ ভোটার ডেটা আপলোড হবে না।\n\nচালিয়ে যাবেন?`)) return;
+
     setUploadProgress(true, `${extractedRecords.length}টি ভোটার অফলাইন ডেটাবেসে সেভ হচ্ছে...`, 97);
-    await addManyInStore('voters', extractedRecords);
+    if (isExcelImport) await replaceAllVoters(extractedRecords);
+    else await addManyInStore('voters', extractedRecords);
     votersData = await getAllFromStore('voters');
     populateWardDropdown();
     updateBannerText();
     applyFilters();
 
     document.getElementById('statusSubline').textContent =
-      `সর্বশেষ আপলোড: "${file.name}" থেকে ${extractedRecords.length}টি ভোটার অফলাইনে সেভ হয়েছে।`;
-    alert(`সফল! "${file.name}" থেকে ${extractedRecords.length}টি ভোটার তথ্য যুক্ত হয়েছে।`);
+      isExcelImport
+        ? `নতুন Excel তালিকা: ${extractedRecords.length}টি ভোটার প্রতিস্থাপন করে সংরক্ষিত হয়েছে।`
+        : `সর্বশেষ আপলোড: "${file.name}" থেকে ${extractedRecords.length}টি ভোটার অফলাইনে সেভ হয়েছে।`;
+    alert(isExcelImport
+      ? `সফল! ${extractedRecords.length}টি ভোটার নতুন তালিকা হিসেবে সংরক্ষিত হয়েছে।`
+      : `সফল! "${file.name}" থেকে ${extractedRecords.length}টি ভোটার তথ্য যুক্ত হয়েছে।`);
   } catch (err) {
     console.error(err);
     alert('ফাইল প্রসেস করতে সমস্যা হয়েছে: ' + err.message);
@@ -449,7 +474,7 @@ function parseVoterTextToRecords(rawText, sourceName = '') {
   const headerWardMatch =
     normalizedText.match(/(?:ওয়ার্ড|ওয়ার্ড\s*নং|ওয়ার্ড\s*নম্বর|Ward)\s*[:ঃ-]?\s*([০-৯0-9]+)/i) ||
     sourceName.match(/(?:ward|ওয়ার্ড)[\s_-]*([০-৯0-9]+)/i);
-  const defaultWard = headerWardMatch ? headerWardMatch[1].trim() : '4';
+  const defaultWard = headerWardMatch ? headerWardMatch[1].trim() : '';
 
   const blocks = normalizedText.split(/(?=\n?\s*(?:নাম|Name)\s*[:ঃ-]|(?:\n|^)\s*(?:ক্রমিক|Serial)\s*[:ঃ-]?)/gi);
   const records = [];
@@ -508,6 +533,80 @@ function parseVoterTextToRecords(rawText, sourceName = '') {
   return records;
 }
 
+
+function normalizeExcelGender(value) {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v.includes('মহিলা') || v.includes('নারী') || v === 'female' || v === 'f') return 'মহিলা';
+  if (v.includes('পুরুষ') || v === 'male' || v === 'm') return 'পুরুষ';
+  return '';
+}
+
+async function parseExcelFile(file) {
+  if (!window.XLSX) throw new Error('Excel লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ দিয়ে পেজ রিফ্রেশ করুন।');
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet) throw new Error('Excel ফাইলে কোনো Worksheet পাওয়া যায়নি।');
+
+  const sourceRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+  if (!sourceRows.length) throw new Error('Excel শিটে কোনো তথ্যের সারি নেই।');
+
+  const aliases = {
+    serial_no: 'serial', serial: 'serial', serialno: 'serial',
+    voter_no: 'voterNo', voterno: 'voterNo', voterid: 'voterNo',
+    name: 'name',
+    father_name: 'father', father: 'father', fathername: 'father',
+    mother_name: 'mother', mother: 'mother', mothername: 'mother',
+    occupation: 'occupation', profession: 'occupation',
+    birth_date: 'dob', dob: 'dob', dateofbirth: 'dob',
+    gender: 'gender',
+    ward_no: 'ward', ward: 'ward',
+    postcode: 'code', area_code: 'areaCode', post_office: 'post',
+    address: 'address', upazila: 'upazila'
+  };
+
+  const records = [];
+  let skipped = 0;
+  sourceRows.forEach((source, index) => {
+    const mapped = {};
+    Object.entries(source).forEach(([key, value]) => {
+      const normalizedKey = String(key).trim().toLowerCase().replace(/[\\s-]+/g, '_');
+      const target = aliases[normalizedKey] || aliases[normalizedKey.replace(/_/g, '')];
+      if (target) mapped[target] = String(value ?? '').trim();
+    });
+
+    const name = mapped.name || '';
+    const ward = mapped.ward || '';
+    const gender = normalizeExcelGender(mapped.gender);
+    if (!name || !/^[০-৯0-9]+$/.test(ward) || !gender) {
+      skipped++;
+      return;
+    }
+
+    records.push({
+      serial: mapped.serial || String(index + 1),
+      voterNo: mapped.voterNo || '-',
+      name,
+      father: mapped.father || '-',
+      mother: mapped.mother || '-',
+      occupation: mapped.occupation || '-',
+      dob: mapped.dob || '-',
+      gender,
+      ward,
+      code: mapped.code || mapped.areaCode || '-',
+      post: mapped.post || '-',
+      address: mapped.address || '-',
+      upazila: mapped.upazila || 'নড়াইল সদর'
+    });
+  });
+
+  if (!records.length) throw new Error('Excel থেকে কোনো বৈধ ভোটার পাওয়া যায়নি। নাম, ওয়ার্ড ও লিঙ্গের কলাম যাচাই করুন।');
+  if (skipped) {
+    const proceed = confirm(`${records.length}টি বৈধ রেকর্ড পাওয়া গেছে; ${skipped}টি খালি নাম/অবৈধ ওয়ার্ড/লিঙ্গের সারি বাদ যাবে।\n\nবৈধ রেকর্ডগুলো আমদানি করবেন?`);
+    if (!proceed) return [];
+  }
+  return records;
+}
+
 function parseJsonContent(text) {
   const parsed = JSON.parse(text);
   const arr = Array.isArray(parsed) ? parsed : parsed.voters || [];
@@ -520,7 +619,7 @@ function parseJsonContent(text) {
     mother: item.mother || item.motherName || '-',
     occupation: item.occupation || '-',
     dob: item.dob || '-',
-    ward: String(item.ward || '4'),
+    ward: String(item.ward || item.ward_no || ''),
     code: item.code || '-',
     post: item.post || '-',
     address: item.address || item.area || '-'
@@ -546,7 +645,7 @@ function parseSimpleCSV(csvText) {
       mother: obj.mother || '-',
       occupation: obj.occupation || '-',
       dob: obj.dob || '-',
-      ward: String(obj.ward || '4'),
+      ward: String(obj.ward || obj.ward_no || ''),
       code: obj.code || '-',
       post: obj.post || '-',
       address: obj.address || '-'
@@ -558,7 +657,8 @@ function populateWardDropdown() {
   const select = document.getElementById('qWard');
   const currentVal = select.value;
   const wards = [...new Set(votersData.map((v) => String(v.ward || '').trim()).filter(Boolean))];
-  if (!wards.includes('4')) wards.unshift('4');
+  const toNumber = (value) => Number(String(value).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  wards.sort((a, b) => toNumber(a) - toNumber(b));
 
   select.innerHTML =
     '<option value="">সকল ওয়ার্ড</option>' +
