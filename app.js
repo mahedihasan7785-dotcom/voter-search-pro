@@ -271,6 +271,7 @@ function showApp() {
 
   document.getElementById('adminDataControls').classList.toggle('hidden', !isAdmin);
   document.getElementById('btnOpenUsers').classList.toggle('hidden', !isAdmin);
+  document.querySelector('.btn-json')?.classList.toggle('hidden', !isAdmin);
   if (!isAdmin) {
     document.getElementById('adminAddVoterSection').classList.add('hidden');
   }
@@ -832,17 +833,14 @@ function renderStatsAndCards(matched) {
           </div>
 
           <div class="card-actions">
-            <button type="button" class="act-btn" onclick="copyVoterCard(${v.id})">📋 সব কপি</button>
-            <button type="button" class="act-btn" onclick="shareVoterCard(${v.id})">📤 শেয়ার</button>
+            ${isAdmin ? `
+              <button type="button" class="act-btn" onclick="copyVoterCard(${v.id})">📋 সব কপি</button>
+              <button type="button" class="act-btn" onclick="shareVoterCard(${v.id})">📤 শেয়ার</button>
+              <button type="button" class="act-btn" onclick="downloadSingleJSON(${v.id})">⬇ ডাউনলোড</button>
+              <button type="button" class="act-btn del" onclick="deleteVoterRecord(${v.id})">🗑 মুছুন</button>
+            ` : ''}
             <button type="button" class="act-btn" onclick="viewFamily(${v.id})">👨‍👩‍👧 পরিবার</button>
-            <button type="button" class="act-btn" onclick="downloadSingleJSON(${v.id})">⬇ ডাউনলোড</button>
-            ${
-              isAdmin
-                ? `<button type="button" class="act-btn del" onclick="deleteVoterRecord(${v.id})">🗑 মুছুন</button>`
-                : ''
-            }
-          </div>
-        </article>
+          </div>        </article>
       `;
     })
     .join('');
@@ -892,6 +890,7 @@ function viewFamily(id) {
 }
 
 function downloadSingleJSON(id) {
+  if (!currentUser || currentUser.role !== 'admin') return;
   const v = votersData.find((item) => item.id === id);
   if (!v) return;
   const blob = new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
@@ -904,6 +903,7 @@ function downloadSingleJSON(id) {
 }
 
 function exportFilteredJSON() {
+  if (!currentUser || currentUser.role !== 'admin') return;
   const blob = new Blob([JSON.stringify(votersData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
