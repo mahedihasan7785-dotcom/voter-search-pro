@@ -1,4 +1,4 @@
-const CACHE_NAME = 'voter-search-pro-v3';
+const CACHE_NAME = 'voter-search-pro-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,8 @@ const ASSETS = [
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -35,12 +36,13 @@ self.addEventListener('fetch', (event) => {
         if (
           res &&
           res.status === 200 &&
-          (event.request.method === 'GET' &&
-            (event.request.url.startsWith(self.location.origin) ||
-             event.request.url.includes('tesseract') ||
-             event.request.url.includes('traineddata') ||
-             event.request.url.includes('pdf.js') ||
-             event.request.url.includes('jszip')))
+          event.request.method === 'GET' &&
+          (event.request.url.startsWith(self.location.origin) ||
+           event.request.url.includes('tesseract') ||
+           event.request.url.includes('traineddata') ||
+           event.request.url.includes('pdf.js') ||
+           event.request.url.includes('jszip') ||
+           event.request.url.includes('xlsx.full.min.js'))
         ) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
