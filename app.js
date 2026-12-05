@@ -567,30 +567,57 @@ function parseJsonContent(text) {
 }
 
 function parseSimpleCSV(csvText) {
-  const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map((h) => h.trim());
-  return lines.slice(1).map((line, i) => {
-    const cols = line.split(',').map((c) => c.trim());
+  // RFC-4180 style CSV reader: quoted commas and line breaks are preserved.
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+    if (quoted) {
+      if (ch === '"' && csvText[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"' && field === '') {
+      quoted = true;
+    } else if (ch === ',') {
+      row.push(field.trim()); field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && csvText[i + 1] === '\n') i++;
+      row.push(field.trim()); field = '';
+      if (row.some((v) => v !== '')) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((v) => v !== '')) rows.push(row);
+  if (rows.length < 2) return [];
+
+  const headers = rows[0].map((h) => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+  const get = (obj, ...keys) => {
+    for (const key of keys) if (obj[key] !== undefined && String(obj[key]).trim() !== '') return String(obj[key]).trim();
+    return '';
+  };
+  return rows.slice(1).map((cols, i) => {
     const obj = {};
-    headers.forEach((h, idx) => {
-      obj[h] = cols[idx] || '';
-    });
+    headers.forEach((h, idx) => { obj[h] = cols[idx] || ''; });
     return {
-      serial: obj.serial || obj.serialNo || String(i + 1).padStart(3, '0'),
-      gender: obj.gender || 'পুরুষ',
-      voterNo: obj.voterNo || obj.voterId || '-',
-      name: obj.name || '-',
-      father: obj.father || '-',
-      mother: obj.mother || '-',
-      occupation: obj.occupation || '-',
-      dob: obj.dob || '-',
-      ward: String(obj.ward || obj.ward_no || ''),
-      code: obj.code || '-',
-      post: obj.post || '-',
-      address: obj.address || '-'
+      serial: get(obj, 'serial', 'serial_no', 'serialno') || String(i + 1).padStart(3, '0'),
+      gender: get(obj, 'gender') || 'পুরুষ',
+      voterNo: get(obj, 'voter_no', 'voterno', 'voterid', 'nid') || '-',
+      name: get(obj, 'name'),
+      father: get(obj, 'father', 'father_name') || '-',
+      mother: get(obj, 'mother', 'mother_name') || '-',
+      occupation: get(obj, 'profession', 'occupation') || '-',
+      dob: get(obj, 'dob', 'date_of_birth') || '-',
+      ward: get(obj, 'ward', 'ward_no') || '',
+      code: get(obj, 'postcode', 'code') || '-',
+      post: get(obj, 'post_office', 'post') || '-',
+      address: get(obj, 'address') || '-',
+      areaCode: get(obj, 'area_code', 'areacode') || '-',
+      upazila: get(obj, 'upazila') || 'নড়াইল সদর'
     };
-  });
+  }).filter((v) => v.name);
 }
 
 function populateWardDropdown() {
