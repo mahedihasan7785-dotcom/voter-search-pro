@@ -901,3 +901,71 @@ body {
 .gender-btn.active-all { background: #174f9e; border-color: #174f9e; }
 .card-id-line { color: #175db7; }
 .card-serial-right { color: #17457f; }
+
+
+/* Larger typography + deep blue surfaces with white text */
+html { font-size: 18px; }
+body {
+  background: #0b3568;
+  color: #ffffff;
+  line-height: 1.5;
+}
+.topbar { background: #082b55; border-color: #174d83; }
+.brand-title-row h1, .brand-sub, .net-badge { color: #ffffff; }
+.main-container, .main-container * { color: inherit; }
+.auth-backdrop { background: #0b3568; }
+.auth-card, .panel-card, .search-sidebar, .voter-card, .modal-card,
+.status-banner, .empty-box {
+  background: #12477f;
+  color: #ffffff;
+  border-color: #3975ad;
+}
+.status-headline, .status-sub, .status-warn,
+.sidebar-title, .sidebar-caret, .family-check,
+.result-summary, .info-lbl, .info-val, .card-name,
+.card-address, .card-serial-right, .card-id-line,
+.panel-header, .modal-head, .user-row, .empty-box {
+  color: #ffffff !important;
+}
+.sidebar-title, .card-address { border-color: #3975ad; }
+.card-sub-boxes, .mini-input, .auth-tabs, .auth-hint,
+.net-badge, .user-row {
+  background: #0d3b70;
+  color: #ffffff;
+  border-color: #3975ad;
+}
+.card-tag-male, .card-tag-female, .admin-pill, .user-pill,
+.stat-blue, .stat-green, .stat-purple, .stat-pink {
+  background: #1b5b98;
+  color: #ffffff;
+  border-color: #4b86bb;
+}
+.stat-num, .stat-label { color: #ffffff; }
+.btn, .btn-primary, .btn-soft, .btn-soft-sm, .btn-outline-light,
+.btn-reset, .btn-json, .btn-search, .btn-upload, .act-btn,
+.gender-btn, .auth-tab, .btn-close-x {
+  background: #1d65a8;
+  color: #ffffff;
+  border-color: #5b94c5;
+}
+.btn-primary:hover, .btn-search:hover, .btn:hover,
+.act-btn:hover, .gender-btn:hover { background: #2878bd; color: #ffffff; }
+.btn-danger-sm, .act-btn.del { background: #a83245; color: #ffffff; border-color: #d56a78; }
+.gender-btn.active-all, .gender-btn.active-male, .gender-btn.active-female {
+  background: #2878bd; color: #ffffff; border-color: #8bb9e0;
+}
+input, select, textarea,
+.field-group input, .admin-form-grid input, .admin-form-grid select,
+.search-box-wrap input, .mini-input input, .mini-input select,
+.sort-wrap select, .user-create-grid input {
+  background: #0a3566 !important;
+  color: #ffffff !important;
+  border-color: #5b94c5 !important;
+}
+input::placeholder, textarea::placeholder { color: #c5ddf3; }
+option { background: #0a3566; color: #ffffff; }
+.auth-brand h2, .auth-brand p, .field-group label,
+.auth-tab, .auth-hint, .progress-head { color: #ffffff; }
+.card-name { font-size: 1.18rem; }
+.card-parents-grid, .card-sub-boxes, .card-address,
+.info-val, .info-lbl, .card-id-line { font-size: 0.88rem; }
