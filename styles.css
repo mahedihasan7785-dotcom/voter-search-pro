@@ -681,9 +681,9 @@ progress {
 }
 
 .card-serial-right {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #475569;
 }
 
 .card-id-line {
