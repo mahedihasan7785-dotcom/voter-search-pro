@@ -840,3 +840,64 @@ progress {
   text-align: center;
   color: var(--muted);
 }
+
+
+/* Blue and white theme */
+:root {
+  --bg-page: #edf4ff;
+  --white: #ffffff;
+  --text: #172b4d;
+  --muted: #60758f;
+  --border: #d5e3f7;
+  --blue: #1763c6;
+  --blue-dark: #104b9b;
+}
+
+body {
+  background: linear-gradient(180deg, #eaf2ff 0%, #f6f9ff 260px, #edf4ff 100%);
+  color: var(--text);
+}
+
+.topbar {
+  background: #123f7a;
+  border-bottom: 1px solid #0c3264;
+  box-shadow: 0 3px 12px rgba(16, 59, 112, 0.14);
+}
+
+.brand-title-row h1 { color: #ffffff; }
+.brand-sub { color: #d7e7ff; }
+.brand-icon {
+  background: #e3efff;
+  border-color: #b8d3fa;
+}
+.net-badge {
+  background: rgba(255,255,255,0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255,255,255,0.2);
+}
+
+.main-container { color: var(--text); }
+.status-banner {
+  background: #f3f8ff;
+  border-color: #b8d4fb;
+}
+.panel-card, .search-sidebar, .voter-card, .modal-card {
+  border-color: #d3e2f6;
+  box-shadow: 0 3px 12px rgba(24, 76, 140, 0.06);
+}
+.sidebar-title {
+  color: #17457f;
+  border-bottom-color: #dce9fa;
+}
+.search-box-wrap input:focus,
+.field-group input:focus,
+.admin-form-grid input:focus,
+.admin-form-grid select:focus {
+  outline: 2px solid #b7d4ff;
+  border-color: #4d91e8;
+}
+.btn-primary, .btn-search { background: #1763c6; }
+.btn-primary:hover, .btn-search:hover { background: #104b9b; }
+.gender-btn.active-all { background: #174f9e; border-color: #174f9e; }
+.card-id-line { color: #175db7; }
+.card-serial-right { color: #17457f; }
