@@ -551,7 +551,7 @@ async function parseExcelFile(file) {
   if (!sourceRows.length) throw new Error('Excel শিটে কোনো তথ্যের সারি নেই।');
 
   const aliases = {
-    serial_no: 'serial', serial: 'serial', serialno: 'serial',
+    serial_no: 'serial', serial: 'serial', serialno: 'serial', serialnumber: 'serial',
     voter_no: 'voterNo', voterno: 'voterNo', voterid: 'voterNo',
     name: 'name',
     father_name: 'father', father: 'father', fathername: 'father',
@@ -569,8 +569,9 @@ async function parseExcelFile(file) {
   sourceRows.forEach((source, index) => {
     const mapped = {};
     Object.entries(source).forEach(([key, value]) => {
-      const normalizedKey = String(key).trim().toLowerCase().replace(/[\\s-]+/g, '_');
-      const target = aliases[normalizedKey] || aliases[normalizedKey.replace(/_/g, '')];
+      // হেডারের স্পেস, আন্ডারস্কোর বা হাইফেন বাদ দিয়ে নির্ভরযোগ্যভাবে কলাম শনাক্ত করুন।
+      const normalizedKey = String(key).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const target = aliases[normalizedKey];
       if (target) mapped[target] = String(value ?? '').trim();
     });
 
@@ -779,13 +780,13 @@ function renderStatsAndCards(matched) {
     .map((v) => {
       const isFemale = v.gender === 'মহিলা';
       const tagClass = isFemale ? 'card-tag-female' : 'card-tag-male';
-      const tagText = `#${v.serial || '০০১'} • ${v.gender || 'পুরুষ'}`;
+      const tagText = `#${v.serial || '-'} • ${v.gender || 'পুরুষ'}`;
       return `
         <article class="voter-card">
           <div>
             <div class="card-top">
               <span class="${tagClass}">${tagText}</span>
-              <span class="card-serial-right">${v.serial || '০০১'}</span>
+              <span class="card-serial-right">${v.serial || '-'}</span>
             </div>
             <div class="card-id-line">ID: ${v.voterNo || '-'}</div>
             <h3 class="card-name">${v.name || '-'}</h3>
