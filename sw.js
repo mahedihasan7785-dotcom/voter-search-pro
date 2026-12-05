@@ -1,8 +1,9 @@
-const CACHE_NAME = 'voter-search-pro-v8';
+const CACHE_NAME = 'voter-search-pro-v9';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './Nikosh.ttf',
   './app.js',
   './manifest.json',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
