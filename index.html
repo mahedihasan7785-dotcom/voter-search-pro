@@ -10,7 +10,7 @@
   <!-- ZIP (JSZip), PDF (PDF.js) এবং বাংলা/ইংরেজি OCR (Tesseract.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
   <!-- লগইন / রোল গেট মোডাল -->
@@ -79,13 +79,13 @@
         <div class="status-left">
           <div id="statusHeadline" class="status-headline">✅ শেষ — ৪টি ভোটার যোগ হয়েছে</div>
           <div id="statusSubline" class="status-sub">এখনই সার্চ করতে পারবেন, ডাটা নিজে থেকেই সেভ হয়েছে।</div>
-          <div class="status-warn">⚠️ প্রতিটি ফাইল (ZIP / PDF / JSON / CSV) সর্বোচ্চ ১৫ MB — এর বেশি হলে আপলোড হবে না</div>
+          <div class="status-warn">⚠️ প্রতিটি ফাইল (Excel / CSV / JSON / ZIP / PDF) সর্বোচ্চ ১৫ MB — এর বেশি হলে আপলোড হবে না</div>
         </div>
 
         <!-- শুধু অ্যাডমিন ফাইল আপলোড ও ডেটা যোগ/ক্লিয়ার করতে পারবে -->
         <div id="adminDataControls" class="status-right hidden">
-          <input type="file" id="dataFileInput" accept=".zip,.pdf,.json,.csv" class="hidden" onchange="handleDataFileUpload(event)" />
-          <button type="button" id="btnChooseFile" class="btn btn-upload" onclick="document.getElementById('dataFileInput').click()">📁 ফাইল বাছুন (ZIP/PDF)</button>
+          <input type="file" id="dataFileInput" accept=".zip,.pdf,.json,.csv,.xlsx,.xls" class="hidden" onchange="handleDataFileUpload(event)" />
+          <button type="button" id="btnChooseFile" class="btn btn-upload" onclick="document.getElementById('dataFileInput').click()">📁 ফাইল বাছুন (Excel/CSV/JSON/ZIP/PDF)</button>
           <button type="button" class="btn btn-soft-sm" onclick="toggleAddVoterDrawer(true)">➕ নতুন ভোটার</button>
           <button type="button" class="btn btn-danger-sm" onclick="clearAllVotersData()">🗑️ সব ডাটা মুছুন</button>
         </div>
