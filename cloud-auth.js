@@ -34,17 +34,31 @@ async function bootstrap() {
 async function loadCloudVoters() {
   const rows = [];
   const pageSize = 1000;
-  for (let start = 0; ; start += pageSize) {
-    const { data, error } = await supabaseClient.from('voters')
-      .select('*').order('id', { ascending: true }).range(start, start + pageSize - 1);
-    if (error) throw error;
-    rows.push(...(data || []).map((r) => ({
-      id: r.id, serial: r.serial, voterNo: r.voter_no, name: r.name,
-      father: r.father, mother: r.mother, occupation: r.occupation,
-      dob: r.dob, gender: r.gender, ward: r.ward, code: r.code,
-      post: r.post, address: r.address, areaCode: r.area_code, upazila: r.upazila
-    })));
-    if (!data || data.length < pageSize) break;
+  const parallelPages = 6;
+
+  // Fetch up to six pages concurrently instead of waiting for 18 sequential requests.
+  for (let offset = 0; ; offset += pageSize * parallelPages) {
+    const starts = Array.from(
+      { length: parallelPages },
+      (_, index) => offset + index * pageSize
+    );
+    const pages = await Promise.all(starts.map(async (start) => {
+      const { data, error } = await supabaseClient.from('voters')
+        .select('*').order('id', { ascending: true }).range(start, start + pageSize - 1);
+      if (error) throw error;
+      return data || [];
+    }));
+
+    for (const data of pages) {
+      rows.push(...data.map((r) => ({
+        id: r.id, serial: r.serial, voterNo: r.voter_no, name: r.name,
+        father: r.father, mother: r.mother, occupation: r.occupation,
+        dob: r.dob, gender: r.gender, ward: r.ward, code: r.code,
+        post: r.post, address: r.address, areaCode: r.area_code, upazila: r.upazila
+      })));
+    }
+
+    if (pages[pages.length - 1].length < pageSize) break;
   }
   return rows;
 }
