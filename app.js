@@ -555,10 +555,10 @@ function parseJsonContent(text) {
     gender: item.gender || 'পুরুষ',
     voterNo: item.voterNo || item.voterId || item.nid || '-',
     name: item.name || '-',
-    father: item.father || item.fatherName || '-',
-    mother: item.mother || item.motherName || '-',
+    father: item.father || item.fatherName || item.father_name || '-',
+    mother: item.mother || item.motherName || item.mother_name || '-',
     occupation: item.occupation || '-',
-    dob: item.dob || '-',
+    dob: item.dob || item.dateOfBirth || item.date_of_birth || '-',
     ward: String(item.ward || item.ward_no || ''),
     code: item.code || '-',
     post: item.post || '-',
@@ -654,31 +654,45 @@ function resetFilters() {
   setGenderFilter('');
 }
 
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[০-৯]/g, (digit) => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
+    .toLocaleLowerCase('bn')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeDateSearch(value) {
+  return normalizeSearchText(value).replace(/[^a-z0-9]/g, '');
+}
+
 function applyFilters() {
-  const qAll = document.getElementById('qAll').value.trim().toLowerCase();
-  const qName = document.getElementById('qName').value.trim().toLowerCase();
-  const qFather = document.getElementById('qFather').value.trim().toLowerCase();
-  const qMother = document.getElementById('qMother').value.trim().toLowerCase();
-  const qVoterNo = document.getElementById('qVoterNo').value.trim().toLowerCase();
-  const qSerial = document.getElementById('qSerial').value.trim().toLowerCase();
-  const qDob = document.getElementById('qDob').value.trim().toLowerCase();
-  const qOccupation = document.getElementById('qOccupation').value.trim().toLowerCase();
+  const qAll = normalizeSearchText(document.getElementById('qAll').value);
+  const qName = normalizeSearchText(document.getElementById('qName').value);
+  const qFather = normalizeSearchText(document.getElementById('qFather').value);
+  const qMother = normalizeSearchText(document.getElementById('qMother').value);
+  const qVoterNo = normalizeSearchText(document.getElementById('qVoterNo').value);
+  const qSerial = normalizeSearchText(document.getElementById('qSerial').value);
+  const qDob = normalizeDateSearch(document.getElementById('qDob').value);
+  const qOccupation = normalizeSearchText(document.getElementById('qOccupation').value);
   const qWard = document.getElementById('qWard').value.trim();
-  const qAddress = document.getElementById('qAddress').value.trim().toLowerCase();
+  const qAddress = normalizeSearchText(document.getElementById('qAddress').value);
   const sortBy = document.getElementById('sortBy').value;
   const familyMode = document.getElementById('familyMode').checked;
 
   let matched = votersData.filter((v) => {
     if (selectedGender && v.gender !== selectedGender) return false;
     if (qWard && String(v.ward || '').trim() !== qWard) return false;
-    if (qName && !(v.name || '').toLowerCase().includes(qName)) return false;
-    if (qFather && !(v.father || '').toLowerCase().includes(qFather)) return false;
-    if (qMother && !(v.mother || '').toLowerCase().includes(qMother)) return false;
-    if (qVoterNo && !(v.voterNo || '').toLowerCase().includes(qVoterNo)) return false;
-    if (qSerial && !(v.serial || '').toLowerCase().includes(qSerial)) return false;
-    if (qDob && !(v.dob || '').toLowerCase().includes(qDob)) return false;
-    if (qOccupation && !(v.occupation || '').toLowerCase().includes(qOccupation)) return false;
-    if (qAddress && !(v.address || '').toLowerCase().includes(qAddress)) return false;
+    if (qName && !normalizeSearchText(v.name).includes(qName)) return false;
+    if (qFather && !normalizeSearchText(v.father).includes(qFather)) return false;
+    if (qMother && !normalizeSearchText(v.mother).includes(qMother)) return false;
+    if (qVoterNo && !normalizeSearchText(v.voterNo).includes(qVoterNo)) return false;
+    if (qSerial && !normalizeSearchText(v.serial).includes(qSerial)) return false;
+    if (qDob && !normalizeDateSearch(v.dob).includes(qDob)) return false;
+    if (qOccupation && !normalizeSearchText(v.occupation).includes(qOccupation)) return false;
+    if (qAddress && !normalizeSearchText(v.address).includes(qAddress)) return false;
 
     if (qAll) {
       const hay = [
@@ -688,7 +702,7 @@ function applyFilters() {
       ]
         .join(' ')
         .toLowerCase();
-      if (!hay.includes(qAll)) return false;
+      if (!normalizeSearchText(hay).includes(qAll)) return false;
     }
     return true;
   });
