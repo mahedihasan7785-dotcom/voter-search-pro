@@ -1026,3 +1026,12 @@ option { background: #0a3566; color: #ffffff; }
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+/* Admin user management: compact, responsive controls */
+.user-modal-hint{margin:0 0 12px;padding:9px 11px;border:1px solid #5b94c5;border-radius:8px;background:#0d3b70;color:#e7f2ff;font-size:.78rem}
+.user-row-info{min-width:0;overflow-wrap:anywhere}
+.user-row-info>div{font-size:.78rem}
+.user-meta{color:#d2e7fb;margin-top:3px}
+.user-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.user-row-actions .act-btn{white-space:nowrap}
+@media(max-width:620px){.user-row{align-items:flex-start;flex-direction:column}.user-row-actions{justify-content:flex-start;width:100%}.user-create-grid{grid-template-columns:1fr}}
