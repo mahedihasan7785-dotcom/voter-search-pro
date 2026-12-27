@@ -37,8 +37,11 @@
           <input type="email" id="authUsername" placeholder="আপনার ইমেইল লিখুন" autocomplete="username" required />
         </div>
         <div class="field-group">
-          <label>পাসওয়ার্ড</label>
-          <input type="password" id="authPassword" placeholder="আপনার পাসওয়ার্ড লিখুন" autocomplete="current-password" required />
+          <label for="authPassword">পাসওয়ার্ড</label>
+          <div class="password-input-wrap">
+            <input type="password" id="authPassword" placeholder="আপনার পাসওয়ার্ড লিখুন" autocomplete="current-password" required />
+            <button type="button" id="togglePassword" class="password-toggle" aria-label="পাসওয়ার্ড দেখুন" aria-pressed="false" onclick="togglePasswordVisibility()">দেখুন</button>
+          </div>
         </div>
         <div id="authError" class="auth-error hidden"></div>
         <button type="submit" class="btn btn-primary full-width">প্রবেশ করুন</button>
