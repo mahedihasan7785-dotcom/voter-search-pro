@@ -152,6 +152,18 @@ function setAuthMode(mode) {
   document.getElementById('authError').classList.add('hidden');
 }
 
+
+function togglePasswordVisibility() {
+  const input = document.getElementById('authPassword');
+  const button = document.getElementById('togglePassword');
+  if (!input || !button) return;
+  const showing = input.type === 'password';
+  input.type = showing ? 'text' : 'password';
+  button.textContent = showing ? 'লুকান' : 'দেখুন';
+  button.setAttribute('aria-label', showing ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন');
+  button.setAttribute('aria-pressed', String(showing));
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   usersData = await getAllFromStore('users');
