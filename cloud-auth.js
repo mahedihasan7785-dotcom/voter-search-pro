@@ -44,7 +44,7 @@ async function loadCloudVoters() {
     );
     const pages = await Promise.all(starts.map(async (start) => {
       const { data, error } = await supabaseClient.from('voters')
-        .select('*').order('id', { ascending: true }).range(start, start + pageSize - 1);
+        .select('id,serial,voter_no,name,father,mother,occupation,dob,gender,ward,code,post,address,area_code,upazila').order('id', { ascending: true }).range(start, start + pageSize - 1);
       if (error) throw error;
       return data || [];
     }));
@@ -90,17 +90,32 @@ async function activateCloudUser(user) {
       id: user.id, email: user.email, name: profile.display_name || user.email,
       role: profile.role, active: profile.is_active
     };
-    votersData = await loadCloudVoters();
     usersData = [];
+
+    // Open the app as soon as authentication/profile checks pass.
+    // Voter records load immediately afterwards, without keeping the login screen open.
+    votersData = [];
     showApp();
-    // Local browser-only user management is deliberately disabled.
+    document.getElementById('statusHeadline').textContent = '☁️ ভোটার তথ্য লোড হচ্ছে...';
+    document.getElementById('statusSubline').textContent = 'লগইন সফল। সার্ভার থেকে তথ্য আনা হচ্ছে।';
     document.getElementById('btnOpenUsers').classList.add('hidden');
+
+    votersData = await loadCloudVoters();
+    populateWardDropdown();
     updateBannerText();
+    applyFilters();
+    document.getElementById('statusSubline').textContent = 'সার্ভার থেকে তথ্য লোড হয়েছে।';
   } catch (err) {
     console.error(err);
-    const box = document.getElementById('authError');
-    box.textContent = 'সার্ভার থেকে তথ্য লোড করা যায়নি: ' + (err.message || 'সংযোগ সমস্যা');
-    box.classList.remove('hidden');
+    const message = 'সার্ভার থেকে তথ্য লোড করা যায়নি: ' + (err.message || 'সংযোগ সমস্যা');
+    const subline = document.getElementById('statusSubline');
+    if (currentUser && subline) {
+      subline.textContent = message;
+    } else {
+      const box = document.getElementById('authError');
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
   }
 }
 
@@ -134,6 +149,47 @@ function updateBannerText() {
   document.getElementById('statusSubline').textContent = 'সার্ভার থেকে তথ্য লোড হয়েছে।';
 }
 
+
+// Load large file tools only when an admin actually chooses a matching file.
+const uploadScriptPromises = {};
+function loadUploadScript(src, globalName) {
+  if (window[globalName]) return Promise.resolve();
+  if (!uploadScriptPromises[src]) {
+    uploadScriptPromises[src] = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => {
+        delete uploadScriptPromises[src];
+        reject(new Error('প্রয়োজনীয় ফাইল লাইব্রেরি লোড হয়নি: ' + src));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return uploadScriptPromises[src];
+}
+
+async function ensureUploadLibraries(fileName) {
+  const lower = String(fileName || '').toLowerCase();
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+    await loadUploadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+    return;
+  }
+  if (lower.endsWith('.zip')) {
+    await loadUploadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'JSZip');
+    await loadUploadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'pdfjsLib');
+    await loadUploadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
+  } else if (lower.endsWith('.pdf')) {
+    await loadUploadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'pdfjsLib');
+    await loadUploadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
+  }
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+}
+
 async function handleDataFileUpload(e) {
   if (!currentUser || currentUser.role !== 'admin') return;
   const file = e.target.files && e.target.files[0];
@@ -146,6 +202,8 @@ async function handleDataFileUpload(e) {
   const lower = file.name.toLowerCase();
   const isExcel = lower.endsWith('.xlsx') || lower.endsWith('.xls');
   try {
+    setUploadProgress(true, 'প্রয়োজনীয় লাইব্রেরি প্রস্তুত হচ্ছে...', 5);
+    await ensureUploadLibraries(file.name);
     setUploadProgress(true, 'ফাইল পড়া হচ্ছে: ' + file.name, 10);
     let records = [];
     if (lower.endsWith('.zip')) records = await processZipArchive(file);
