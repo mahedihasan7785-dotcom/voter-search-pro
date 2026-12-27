@@ -20,9 +20,19 @@ async function bootstrap() {
   try { indexedDB.deleteDatabase('VoterSearchProDB'); } catch (_) {}
   const { data, error } = await supabaseClient.auth.getSession();
   if (error) console.error('Supabase session:', error.message);
-  if (data && data.session && data.session.user) await activateCloudUser(data.session.user);
+  if (data && data.session && data.session.user) {
+    try {
+      await claimThisDevice();
+      await activateCloudUser(data.session.user);
+      startSessionMonitor();
+    } catch (claimError) {
+      await supabaseClient.auth.signOut();
+      showLoginError(claimError.message || 'এই ডিভাইসে লগইন অনুমোদিত নয়।');
+    }
+  }
   supabaseClient.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
+      stopSessionMonitor();
       currentUser = null;
       votersData = [];
       document.getElementById('appShell').classList.add('hidden');
@@ -98,7 +108,8 @@ async function activateCloudUser(user) {
     showApp();
     document.getElementById('statusHeadline').textContent = '☁️ ভোটার তথ্য লোড হচ্ছে...';
     document.getElementById('statusSubline').textContent = 'লগইন সফল। সার্ভার থেকে তথ্য আনা হচ্ছে।';
-    document.getElementById('btnOpenUsers').classList.add('hidden');
+    const usersButton = document.getElementById('btnOpenUsers');
+    if (usersButton) usersButton.disabled = false;
 
     votersData = await loadCloudVoters();
     populateWardDropdown();
@@ -131,10 +142,19 @@ async function handleLogin(e) {
     box.classList.remove('hidden');
     return;
   }
-  await activateCloudUser(data.user);
+  try {
+    await claimThisDevice();
+    await activateCloudUser(data.user);
+    startSessionMonitor();
+  } catch (claimError) {
+    await supabaseClient.auth.signOut();
+    box.textContent = claimError.message || 'এই ডিভাইসে লগইন অনুমোদিত নয়।';
+    box.classList.remove('hidden');
+  }
 }
 
 async function logoutUser() {
+  stopSessionMonitor();
   await supabaseClient.auth.signOut();
   currentUser = null;
   votersData = [];
@@ -285,8 +305,191 @@ async function clearAllVotersData() {
   alert('সার্ভারের সব ভোটার ডেটা মুছে ফেলা হয়েছে।');
 }
 
-// User accounts are created in Supabase Dashboard, never in browser-local storage.
-function toggleUserModal() { alert('নতুন ইউজার Supabase Dashboard → Authentication → Users থেকে তৈরি করতে হবে।'); }
-function createNewUser() { alert('নতুন ইউজার Supabase Dashboard → Authentication → Users থেকে তৈরি করতে হবে।'); }
+// A browser-profile identifier is used as the device key; browsers do not expose a reliable hardware ID.
+function getDeviceId() {
+  const key = 'vsp_authorized_device_v1';
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : 'vsp-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch (_) {
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = 'vsp-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  }
+}
+
+function showLoginError(message) {
+  const box = document.getElementById('authError');
+  if (!box) return;
+  box.textContent = message;
+  box.classList.remove('hidden');
+}
+
+async function callAdminApi(action, extra = {}) {
+  const { data, error } = await supabaseClient.functions.invoke('admin-users', {
+    body: { action, deviceId: getDeviceId(), ...extra }
+  });
+  if (error) {
+    let detail = null;
+    try { detail = await error.context.json(); } catch (_) {}
+    const e = new Error((detail && detail.error) || error.message || 'সার্ভার অনুরোধ ব্যর্থ হয়েছে।');
+    e.status = error.context && error.context.status;
+    e.code = detail && detail.code;
+    throw e;
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data || {};
+}
+
+async function claimThisDevice() {
+  await callAdminApi('claim_device');
+}
+
+let sessionMonitor = null;
+async function checkCurrentSession() {
+  if (!currentUser) return;
+  try {
+    await callAdminApi('validate_session');
+  } catch (err) {
+    if (err.status === 403 || err.status === 401) {
+      stopSessionMonitor();
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      votersData = [];
+      document.getElementById('appShell').classList.add('hidden');
+      showLoginError(err.message || 'এই ডিভাইসের অনুমতি বাতিল হয়েছে।');
+    } else {
+      console.warn('Session check temporarily unavailable:', err.message);
+    }
+  }
+}
+function startSessionMonitor() {
+  stopSessionMonitor();
+  sessionMonitor = setInterval(checkCurrentSession, 30000);
+}
+function stopSessionMonitor() {
+  if (sessionMonitor) clearInterval(sessionMonitor);
+  sessionMonitor = null;
+}
+
+function escapeUserHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+async function toggleUserModal(show) {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const modal = document.getElementById('userModal');
+  modal.classList.toggle('hidden', !show);
+  if (show) await refreshUserList();
+}
+
+async function refreshUserList() {
+  try {
+    const result = await callAdminApi('list_users');
+    usersData = result.users || [];
+    renderUserList();
+  } catch (err) {
+    alert('ইউজার তালিকা আনা যায়নি: ' + err.message);
+  }
+}
+
+async function createNewUser(e) {
+  e.preventDefault();
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const email = document.getElementById('newUName').value.trim();
+  const password = document.getElementById('newUPass').value;
+  const name = document.getElementById('newUFullName').value.trim();
+  try {
+    await callAdminApi('create_user', { email, password, displayName: name });
+    document.getElementById('createUserForm').reset();
+    alert('নতুন ইউজার তৈরি হয়েছে।');
+    await refreshUserList();
+  } catch (err) {
+    alert('ইউজার তৈরি হয়নি: ' + err.message);
+  }
+}
+
+async function toggleUserActive(userId) {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const target = usersData.find((u) => u.id === userId);
+  if (!target || target.role === 'admin') return;
+  const next = !target.active;
+  if (!confirm((target.email || target.name) + (next ? ' অ্যাকাউন্ট চালু করবেন?' : ' অ্যাকাউন্ট ব্লক করবেন?'))) return;
+  try {
+    await callAdminApi('set_active', { userId, active: next });
+    await refreshUserList();
+  } catch (err) {
+    alert('অ্যাকাউন্টের অবস্থা পরিবর্তন হয়নি: ' + err.message);
+  }
+}
+
+async function releaseUserDevice(userId) {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const target = usersData.find((u) => u.id === userId);
+  if (!target || target.role === 'admin') return;
+  if (!confirm((target.email || target.name) + '–এর বর্তমান ডিভাইস অনুমতি বাতিল করে নতুন ডিভাইসে লগইনের অনুমতি দেবেন?')) return;
+  try {
+    await callAdminApi('release_device', { userId });
+    await refreshUserList();
+    alert('ডিভাইস অনুমতি রিসেট হয়েছে। এখন নতুন ডিভাইস থেকে লগইন করা যাবে।');
+  } catch (err) {
+    alert('ডিভাইস রিসেট হয়নি: ' + err.message);
+  }
+}
+
+async function removeUserAccount(userId) {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const target = usersData.find((u) => u.id === userId);
+  if (!target || target.role === 'admin') return;
+  if (!confirm((target.email || target.name) + ' ইউজারকে স্থায়ীভাবে মুছে ফেলবেন? এই কাজ ফেরানো যাবে না।')) return;
+  try {
+    await callAdminApi('delete_user', { userId });
+    await refreshUserList();
+  } catch (err) {
+    alert('ইউজার মুছে ফেলা যায়নি: ' + err.message);
+  }
+}
+
+function renderUserList() {
+  const box = document.getElementById('userListContainer');
+  if (!box) return;
+  if (!usersData.length) {
+    box.innerHTML = '<div class="empty-box">কোনো ইউজার পাওয়া যায়নি।</div>';
+    return;
+  }
+  box.innerHTML = usersData.map((u) => {
+    const id = escapeUserHtml(u.id);
+    const email = escapeUserHtml(u.email);
+    const name = escapeUserHtml(u.name || u.email);
+    const state = u.active ? 'সক্রিয়' : 'ব্লক';
+    const device = u.deviceAuthorized ? 'একটি ডিভাইস অনুমোদিত' : 'ডিভাইস এখনো নির্ধারিত নয়';
+    const isAdmin = u.role === 'admin';
+    return `
+      <div class="user-row">
+        <div class="user-row-info">
+          <strong>${name}</strong>
+          <div>${email}</div>
+          <div class="user-meta">অবস্থা: ${state} • ${device}</div>
+        </div>
+        <div class="user-row-actions">
+          <span class="role-pill ${isAdmin ? 'admin-pill' : 'user-pill'}">${isAdmin ? 'Admin' : 'User'}</span>
+          ${isAdmin ? '' : `
+            <button type="button" class="act-btn" onclick="toggleUserActive('${id}')">${u.active ? 'ব্লক করুন' : 'চালু করুন'}</button>
+            <button type="button" class="act-btn" onclick="releaseUserDevice('${id}')">ডিভাইস রিসেট</button>
+            <button type="button" class="act-btn del" onclick="removeUserAccount('${id}')">মুছুন</button>
+          `}
+        </div>
+      </div>`;
+  }).join('');
+}
 
 bootstrap();
