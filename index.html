@@ -71,7 +71,7 @@
 
         <div class="topbar-actions">
           <span id="netBadge" class="net-badge">● সংযোগ যাচাই হচ্ছে</span>
-          <button type="button" id="btnOpenUsers" class="btn btn-soft hidden" disabled>👥 ইউজার ম্যানেজ</button>
+          <button type="button" id="btnOpenUsers" class="btn btn-soft hidden" onclick="toggleUserModal(true)">👥 ইউজার ম্যানেজ</button>
           <button type="button" class="btn btn-outline-light" onclick="logoutUser()">লগআউট</button>
         </div>
       </div>
@@ -267,12 +267,13 @@
       </div>
 
       <form id="createUserForm" onsubmit="createNewUser(event)" class="user-create-grid">
-        <input type="text" id="newUName" placeholder="নতুন ইউজার আইডি (যেমন: user3)" required />
-        <input type="text" id="newUPass" placeholder="পাসওয়ার্ড / পিন" required />
-        <input type="text" id="newUFullName" placeholder="ইউজার নাম / এলাকা" required />
+        <input type="email" id="newUName" placeholder="ইউজারের ইমেইল" autocomplete="off" required />
+        <input type="password" id="newUPass" placeholder="পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" minlength="8" autocomplete="new-password" required />
+        <input type="text" id="newUFullName" placeholder="ইউজারের নাম / এলাকা" required />
         <button type="submit" class="btn btn-primary">+ ইউজার যুক্ত করুন</button>
       </form>
 
+      <p class="user-modal-hint">প্রতি ইউজার একটিমাত্র ব্রাউজার/ডিভাইসে ব্যবহার করতে পারবেন। নতুন ডিভাইস অনুমোদনের জন্য “ডিভাইস রিসেট” চাপুন।</p>
       <div id="userListContainer" class="user-list"></div>
     </div>
   </div>
