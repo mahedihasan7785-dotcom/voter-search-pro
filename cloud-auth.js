@@ -26,7 +26,7 @@ async function bootstrap() {
       await activateCloudUser(data.session.user);
       startSessionMonitor();
     } catch (claimError) {
-      await supabaseClient.auth.signOut();
+      await supabaseClient.auth.signOut({ scope: 'local' });
       showLoginError(claimError.message || 'এই ডিভাইসে লগইন অনুমোদিত নয়।');
     }
   }
@@ -90,7 +90,7 @@ async function activateCloudUser(user) {
     const { data: profile, error } = await supabaseClient.from('profiles')
       .select('display_name, role, is_active').eq('user_id', user.id).single();
     if (error || !profile || !profile.is_active) {
-      await supabaseClient.auth.signOut();
+      await supabaseClient.auth.signOut({ scope: 'local' });
       const box = document.getElementById('authError');
       box.textContent = 'আপনার অ্যাকাউন্ট সক্রিয় নয় অথবা অনুমতি পাওয়া যায়নি। অ্যাডমিনের সঙ্গে যোগাযোগ করুন।';
       box.classList.remove('hidden');
@@ -147,7 +147,7 @@ async function handleLogin(e) {
     await activateCloudUser(data.user);
     startSessionMonitor();
   } catch (claimError) {
-    await supabaseClient.auth.signOut();
+    await supabaseClient.auth.signOut({ scope: 'local' });
     box.textContent = claimError.message || 'এই ডিভাইসে লগইন অনুমোদিত নয়।';
     box.classList.remove('hidden');
   }
@@ -155,7 +155,7 @@ async function handleLogin(e) {
 
 async function logoutUser() {
   stopSessionMonitor();
-  await supabaseClient.auth.signOut();
+  await supabaseClient.auth.signOut({ scope: 'local' });
   currentUser = null;
   votersData = [];
   document.getElementById('appShell').classList.add('hidden');
@@ -360,7 +360,7 @@ async function checkCurrentSession() {
   } catch (err) {
     if (err.status === 403 || err.status === 401) {
       stopSessionMonitor();
-      await supabaseClient.auth.signOut();
+      await supabaseClient.auth.signOut({ scope: 'local' });
       currentUser = null;
       votersData = [];
       document.getElementById('appShell').classList.add('hidden');
