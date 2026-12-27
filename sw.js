@@ -1,4 +1,4 @@
-const CACHE_NAME = 'voter-search-pro-v16';
+const CACHE_NAME = 'voter-search-pro-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,7 @@ const ASSETS = [
   './app.js',
   './cloud-auth.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
-  './manifest.json',
-  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
-  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
