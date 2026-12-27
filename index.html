@@ -7,13 +7,12 @@
   <title>Voter Search Pro — ভোটার তথ্য • নিরাপদ অনলাইন সার্চ</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Supabase JS client: pinned version -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-  <!-- ZIP (JSZip), PDF (PDF.js) এবং বাংলা/ইংরেজি OCR (Tesseract.js) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://xencejubzdpuwbjnttiu.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <!-- Keep the login path light; file-processing libraries load only when an admin uploads a file. -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="cloud-auth.js"></script>
 </head>
 <body>
   <!-- লগইন / রোল গেট মোডাল -->
@@ -275,7 +274,5 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
-  <script src="cloud-auth.js"></script>
 </body>
 </html>
